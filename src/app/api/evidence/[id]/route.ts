@@ -25,13 +25,13 @@ export async function GET(
   _: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  const resident = await getVerifiedResident();
-  if (!resident)
-    return Response.json(
-      { error: "Authentication required." },
-      { status: 401, headers },
-    );
   try {
+    const resident = await getVerifiedResident();
+    if (!resident)
+      return Response.json(
+        { error: "Authentication required." },
+        { status: 401, headers },
+      );
     const operator = await getVerifiedOperator();
     const allowed =
       Boolean(
@@ -64,13 +64,13 @@ export async function DELETE(
       { error: "Invalid request." },
       { status: 403, headers },
     );
-  const resident = await getVerifiedResident();
-  if (!resident)
-    return Response.json(
-      { error: "Authentication required." },
-      { status: 401, headers },
-    );
   try {
+    const resident = await getVerifiedResident();
+    if (!resident)
+      return Response.json(
+        { error: "Authentication required." },
+        { status: 401, headers },
+      );
     await getEvidenceModule().remove(resident.uid, (await context.params).id);
     return Response.json({ removed: true }, { headers });
   } catch (error) {

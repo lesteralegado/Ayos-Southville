@@ -13,13 +13,13 @@ export async function POST(request: Request) {
       { error: "Invalid request." },
       { status: 403, headers },
     );
-  const resident = await getVerifiedResident();
-  if (!resident)
-    return Response.json(
-      { error: "Authentication required." },
-      { status: 401, headers },
-    );
   try {
+    const resident = await getVerifiedResident();
+    if (!resident)
+      return Response.json(
+        { error: "Authentication required." },
+        { status: 401, headers },
+      );
     if (!(await hasPilotAccess(resident)))
       return Response.json(
         { error: "Pilot approval required." },

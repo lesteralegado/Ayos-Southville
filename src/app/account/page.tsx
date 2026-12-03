@@ -5,9 +5,10 @@ import { ResidentPanel } from "@/features/auth/resident-panel";
 
 export const dynamic = "force-dynamic";
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams?: Promise<{ next?: string | string[] }> } = {}) {
+  const reporting = (await searchParams)?.next === "/reports/new";
   const resident = await getVerifiedResident();
-  if (!resident) redirect("/sign-in?next=/account");
+  if (!resident) redirect(reporting ? "/sign-in?next=/reports/new" : "/sign-in?next=/account");
 
   const profile = await getFirebaseAdmin()
     .db.collection("residentProfiles")
@@ -19,6 +20,7 @@ export default async function AccountPage() {
     : ["Resident"];
   return (
     <ResidentPanel
+      reporting={reporting}
       showLanguageControl={false}
       publicAlias={typeof publicAlias === "string" ? publicAlias : "neighbor"}
       roles={roles}

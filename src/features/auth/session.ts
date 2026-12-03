@@ -1,3 +1,4 @@
+import { invalidSessionCredential, SessionUnavailable } from "./session-failure";
 import { cookies } from "next/headers";
 import { getFirebaseAdmin } from "@/lib/firebase/admin";
 import { profileRoles } from "@/features/admin/administration-module";
@@ -18,8 +19,9 @@ export async function getVerifiedResident() {
       .doc(claims.uid)
       .get();
     return profile.exists && profile.data()?.deletionPending !== true ? claims : null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (invalidSessionCredential(error)) return null;
+    throw new SessionUnavailable();
   }
 }
 
@@ -27,13 +29,13 @@ export async function getVerifiedOperator() {
   const resident = await getVerifiedResident();
   if (!resident) return null;
   try {
-  const profile = await getFirebaseAdmin()
-    .db.collection("residentProfiles")
-    .doc(resident.uid)
-    .get();
-  const roles: unknown = profile.data()?.roles;
-  return { uid: resident.uid, roles: profileRoles(roles), email: resident.email };
-  } catch { return null; }
+    const profile = await getFirebaseAdmin()
+      .db.collection("residentProfiles")
+      .doc(resident.uid)
+      .get();
+    const roles: unknown = profile.data()?.roles;
+    return { uid: resident.uid, roles: profileRoles(roles), email: resident.email };
+  } catch { throw new SessionUnavailable(); }
 }
 
 export async function hasPilotAccess(resident: {

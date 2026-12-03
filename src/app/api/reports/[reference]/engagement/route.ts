@@ -12,15 +12,15 @@ export async function GET(
   _: Request,
   context: { params: Promise<{ reference: string }> },
 ) {
-  const resident = await getVerifiedResident();
-  if (!resident)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
-  const { reference } = await context.params;
-  if (!/^[A-Z0-9-]{3,80}$/i.test(reference)) return NextResponse.json({ code: "VALIDATION" }, { status: 422 });
   try {
+    const resident = await getVerifiedResident();
+    if (!resident)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
+    const { reference } = await context.params;
+    if (!/^[A-Z0-9-]{3,80}$/i.test(reference)) return NextResponse.json({ code: "VALIDATION" }, { status: 422 });
     const state = await getEngagementModule().getResidentState(resident.uid, reference.toUpperCase());
     return NextResponse.json({ affected: state.affected, following: state.following, supportingEvidence: state.supportingEvidence,
       uploadOwner: createHash("sha256").update(resident.uid).digest("hex") }, { headers: { "Cache-Control": "private, no-store" } });
@@ -36,19 +36,19 @@ export async function POST(
     !request.headers.get("content-type")?.startsWith("application/json")
   )
     return NextResponse.json({ error: "Invalid request." }, { status: 403 });
-  const resident = await getVerifiedResident();
-  if (!resident)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
-  if (!(await hasPilotAccess(resident)))
-    return NextResponse.json(
-      { error: "Pilot approval is required.", code: "PILOT_ACCESS_REQUIRED" },
-      { status: 403 },
-    );
-  const { reference } = await context.params;
   try {
+    const resident = await getVerifiedResident();
+    if (!resident)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
+    if (!(await hasPilotAccess(resident)))
+      return NextResponse.json(
+        { error: "Pilot approval is required.", code: "PILOT_ACCESS_REQUIRED" },
+        { status: 403 },
+      );
+    const { reference } = await context.params;
   if (!/^[A-Z0-9-]{3,80}$/i.test(reference)) throw new EngagementValidationError("Choose a valid report.");
   const input = (await readBoundedJson(request)) as {
     action?: string;

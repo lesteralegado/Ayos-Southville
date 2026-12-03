@@ -27,11 +27,13 @@ const copy = {
 
 export function ResidentPanel({
   publicAlias,
+  reporting = false,
   roles = [],
   approved = true,
   showLanguageControl = true,
 }: {
   publicAlias: string;
+  reporting?: boolean;
   roles?: string[];
   approved?: boolean;
   showLanguageControl?: boolean;
@@ -45,6 +47,7 @@ export function ResidentPanel({
         <h1>
           {message.greeting}, {publicAlias}.
         </h1>
+        {reporting && <ConsentPanel reporting />}
         <p>{message.body}</p>
         {!approved && (
           <p>
@@ -88,7 +91,7 @@ export function ResidentPanel({
           </div>
         </details>
         <SignOutButton />
-        <ConsentPanel />
+        {!reporting && <ConsentPanel />}
       </div>
     </main>
   );

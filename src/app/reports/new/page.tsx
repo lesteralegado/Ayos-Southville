@@ -8,7 +8,7 @@ export default async function NewReportPage() {
   const resident = await getVerifiedResident();
   if (!resident) redirect("/sign-in?next=/reports/new");
   if (!(await hasPilotEligibility(resident))) return <PilotAccessPanel />;
-  if (!(await hasPilotAccess(resident))) redirect("/account#participation");
+  if (!(await hasPilotAccess(resident))) redirect("/account?next=/reports/new#participation");
   const [configuration, operatingStatus] = await Promise.all([getPublicPilotConfiguration(), getPublicOperatingStatus()]);
   return (
     <ReportComposer

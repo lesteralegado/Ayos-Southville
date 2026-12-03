@@ -5,7 +5,7 @@ import { useLocale } from "@/features/i18n/use-locale";
 import { consentReceipt, consentVersion, type ConsentReceipt } from "./participation-consent";
 import { consentCopy } from "./consent-copy";
 type Notice = "" | "failure" | "permission" | "validation" | "changed" | "limited";
-export function ConsentPanel() {
+export function ConsentPanel({ reporting = false }: { reporting?: boolean } = {}) {
   const { locale } = useLocale(), copy = consentCopy[locale];
   const [receipt, setReceipt] = useState<ConsentReceipt | null>(null), [eligible, setEligible] = useState(false);
   const [loading, setLoading] = useState(true), [pending, setPending] = useState(false), [attempt, setAttempt] = useState(0);
@@ -53,7 +53,8 @@ export function ConsentPanel() {
     </div>;
   return <section id="participation" className="consent-section" aria-labelledby="participation-title">
     <h2 id="participation-title" tabIndex={-1} ref={resultRef}>{confirmed ? copy.confirmed : copy.title}</h2>
-    {!confirmed && disclosure}
+    {!confirmed && reporting && !declined && <p>{locale === "fil" ? "Piliin kung sasali upang magpatuloy sa pag-uulat." : "Choose whether to participate to continue to your report."}</p>}
+    {!confirmed && (reporting ? <details><summary>{copy.disclosure}</summary>{disclosure}</details> : disclosure)}
     <p role="status" aria-live="polite">{loading ? copy.loading : pending ? copy.pending : !receipt && statusConfirmed && !notice ? declined ? copy.declined : copy.noConsent : ""}</p>
     {notice && <p id="consent-error" className="form-error" role="alert">{copy[notice]}</p>}
     {!loading && !eligible && !notice && <p>{copy.permission}</p>}

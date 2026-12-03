@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   createUser: vi.fn(),
   signIn: vi.fn(),
   sendVerification: vi.fn(),
+  sendReset: vi.fn(),
   firebaseSignOut: vi.fn(),
   updateProfile: vi.fn(),
   deleteUser: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: mocks.createUser,
   signInWithEmailAndPassword: mocks.signIn,
   sendEmailVerification: mocks.sendVerification,
+  sendPasswordResetEmail: mocks.sendReset,
   signOut: mocks.firebaseSignOut,
   updateProfile: mocks.updateProfile,
   deleteUser: mocks.deleteUser,
@@ -53,8 +55,8 @@ describe("resident authentication", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("collects a private email and a separate public alias for registration", () => {
-    render(<RegisterPage />);
+  it("collects a private email and a separate public alias for registration", async () => {
+    render(await RegisterPage({searchParams: Promise.resolve({next: "/reports/new"})}));
 
     expect(screen.getByRole("heading", { name: /join the resident pilot/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toHaveAttribute("type", "email");
@@ -75,7 +77,7 @@ describe("resident authentication", () => {
     const user = userEvent.setup();
     const firebaseUser = { uid: "resident-1" };
     mocks.createUser.mockResolvedValue({ user: firebaseUser });
-    render(<RegisterPage />);
+    render(await RegisterPage({searchParams: Promise.resolve({next: "/reports/new"})}));
 
     await user.type(screen.getByLabelText(/email address/i), "Resident@Example.com");
     await user.type(screen.getByLabelText(/public alias/i), "Mapagmasid");
@@ -88,7 +90,22 @@ describe("resident authentication", () => {
     ));
     expect(mocks.setDoc).toHaveBeenCalledTimes(1);
     expect(mocks.sendVerification).toHaveBeenCalledWith(firebaseUser, expect.any(Object));
-    expect(mocks.push).toHaveBeenCalledWith("/register/check-email?email=resident%40example.com");
+    expect(mocks.push).toHaveBeenCalledWith("/register/check-email?next=%2Freports%2Fnew");
+  });
+
+  it.each([true, false])("keeps reset confirmation neutral and preserves the private task (known address %s)", async known => {
+    const user = userEvent.setup();
+    if (known) mocks.sendReset.mockResolvedValueOnce(undefined);
+    else mocks.sendReset.mockRejectedValueOnce({ code: "auth/user-not-found" });
+    render(await SignInPage({ searchParams: Promise.resolve({ next: "/account/privacy" }) }));
+    await user.click(screen.getByText("Account help"));
+    await user.click(screen.getByRole("button", { name: "Forgot password?" }));
+    await user.type(screen.getByLabelText("Email address"), "resident@example.test");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("If this address can receive a password reset, check your inbox.");
+    expect(mocks.sendReset).toHaveBeenCalledWith(expect.anything(), "resident@example.test", {
+      url: window.location.origin + "/sign-in?next=%2Faccount%2Fprivacy",
+    });
   });
 
   it("gates an unverified sign-in and sends a fresh verification link", async () => {

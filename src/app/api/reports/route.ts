@@ -22,14 +22,13 @@ export async function POST(request: Request) {
   ) {
     return NextResponse.json({ error: "Invalid request." }, { status: 403 });
   }
-  const resident = await getVerifiedResident();
-  if (!resident)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
-
   try {
+    const resident = await getVerifiedResident();
+    if (!resident)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
     if (!(await hasPilotAccess(resident)))
       return NextResponse.json(
         {
@@ -82,14 +81,14 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const resident = await getVerifiedResident();
-  if (!resident)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
   const headers = { "Cache-Control": "private, no-store" };
   try {
+    const resident = await getVerifiedResident();
+    if (!resident)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
     if (new URL(request.url).searchParams.get("summary") === "1") {
       return NextResponse.json({ reportCount: await (await getReportModule()).countMine(resident.uid) }, { headers });
     }
