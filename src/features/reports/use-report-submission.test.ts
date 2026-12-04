@@ -92,10 +92,27 @@ describe("resident submission workflow", () => {
     expect(localStorage.getItem("ayos-report-draft-v1:r1")).toBeNull();
   });
 
+  it("locks a saved unacknowledged submission after reload while the receipt service is unavailable", async () => {
+    localStorage.setItem("ayos-report-draft-v1:r1", JSON.stringify({ ...validDraft, submittedEvidence: [] }));
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException("Timed out", "TimeoutError");
+    }));
+    const { result } = renderHook(() => useReportSubmission({ residentUid: "r1", categories: [], locale: "en" }));
+    act(() => result.current.discardDraft());
+    expect(result.current.savedDraft?.idempotencyKey).toBe(validDraft.idempotencyKey);
+    act(() => result.current.resumeDraft());
+    await act(async () => result.current.submit(true));
+    expect(result.current.phase).toBe("ambiguous");
+    expect(result.current.draft.idempotencyKey).toBe(validDraft.idempotencyKey);
+    expect(localStorage.getItem("ayos-report-draft-v1:r1")).toContain(validDraft.idempotencyKey);
+  });
+
   it("reports unavailable device storage while allowing authoritative submission", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage unavailable"); });
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ reference: "AS-NOSTORAGE" })));
     const { result } = renderHook(() => useReportSubmission({ categories: [{ id: "streetlights" }], locale: "en" }));
+    act(() => result.current.chooseDeviceSave(true));
     await act(async () => {
       for (const field of ["category", "description", "nearbyLandmark", "confirmNonEmergency", "confirmPublicSummary"] as const)
         result.current.update(field, validDraft[field]);

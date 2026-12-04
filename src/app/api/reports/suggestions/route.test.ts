@@ -3,6 +3,7 @@ const mocks = vi.hoisted(() => ({
   resident: vi.fn(),
   access: vi.fn(),
   suggestions: vi.fn(),
+  limit: vi.fn(),
 }));
 vi.mock("@/features/auth/session", () => ({
   getVerifiedResident: mocks.resident,
@@ -16,6 +17,7 @@ vi.mock("@/features/admin/firebase-administration-store", () => ({
     categories: [{ id: "streetlights", active: true }],
   }),
 }));
+vi.mock("@/features/pilot/firebase-protection", () => ({ protectMutation: mocks.limit }));
 import { POST } from "./route";
 const request = (input: unknown) =>
   new Request("https://ayos.test/api/reports/suggestions", {
@@ -64,4 +66,23 @@ it("returns privacy-safe suggestions with no cache", async () => {
   expect(await response.json()).toEqual({
     suggestions: [{ reference: "AS-123456" }],
   });
+});
+
+it("bounds the suggestion request before performing a lookup", async () => {
+  const input = { category: "streetlights", latitude: 14, longitude: 121, padding: "" };
+  input.padding = " ".repeat(32768 - JSON.stringify(input).length);
+  expect((await POST(request(input))).status).toBe(200);
+  input.padding += " ";
+  expect((await POST(request(input))).status).toBe(413);
+  expect(mocks.suggestions).toHaveBeenCalledTimes(1);
+});
+
+it("returns the resident lookup limit before reading public reports", async () => {
+  const { ProtectionError } = await import("@/features/pilot/security-module");
+  mocks.limit.mockRejectedValueOnce(new ProtectionError("RATE_LIMIT", 429));
+  const response = await POST(request({ category: "streetlights", latitude: 14, longitude: 121 }));
+  expect(response.status).toBe(429);
+  expect(response.headers.get("Retry-After")).toBe("3600");
+  expect(mocks.limit).toHaveBeenCalledWith("r1", "suggestions");
+  expect(mocks.suggestions).not.toHaveBeenCalled();
 });

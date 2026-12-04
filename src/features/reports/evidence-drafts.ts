@@ -42,7 +42,7 @@ export async function readLocalPhotos(owner: string, draftKey: string) {
     store.getAll(),
   );
   const expired = photos.filter(
-    (photo) => Date.now() - photo.createdAt >= 86_400_000,
+    (photo) => photo.owner === owner && Date.now() - photo.createdAt >= 86_400_000,
   );
   await Promise.all(expired.map((photo) => removeLocalPhoto(photo.key)));
   return photos
@@ -57,4 +57,33 @@ export async function readLocalPhotos(owner: string, draftKey: string) {
 export async function clearLocalPhotos(owner: string, draftKey: string) {
   const photos = await readLocalPhotos(owner, draftKey);
   await Promise.all(photos.map((photo) => removeLocalPhoto(photo.key)));
+}
+
+export async function clearResidentDeviceDraft(owner: string) {
+  let textCleared = true;
+  try { localStorage.removeItem(deviceDraftKey(owner)); } catch { textCleared = false; }
+  if (typeof indexedDB === "undefined") {
+    if (!textCleared) throw new Error("Device storage unavailable");
+    return;
+  }
+  const db = await database();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("photos", "readwrite");
+      const cursor = tx.objectStore("photos").openCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return;
+        if (row.value.owner === owner) row.delete();
+        row.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+  if (!textCleared) throw new Error("Device storage unavailable");
+}
+
+export function deviceDraftKey(owner?: string) {
+  return owner ? `ayos-report-draft-v1:${owner}` : "ayos-report-draft-v1";
 }

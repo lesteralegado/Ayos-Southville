@@ -25,12 +25,14 @@ const copy = {
 
 export function ResidentPanel({
   publicAlias,
+  residentUid,
   reporting = false,
   roles = [],
   approved = true,
   showLanguageControl = true,
 }: {
   publicAlias: string;
+  residentUid?: string;
   reporting?: boolean;
   roles?: string[];
   approved?: boolean;
@@ -88,7 +90,7 @@ export function ResidentPanel({
             <Link href="/privacy">{navigationCopy[locale].privacy}</Link>
           </div>
         </details>
-        <SignOutButton />
+        <SignOutButton residentUid={residentUid} />
         {!reporting && <ConsentPanel />}
       </div>
     </main>

@@ -1,3 +1,5 @@
+import { protectMutation } from "@/features/pilot/firebase-protection";
+import { readBoundedJson, protectionResponse } from "@/features/pilot/security-module";
 import { isSameOrigin } from "@/features/pilot/request-origin";
 import { getVerifiedResident, hasPilotAccess } from "@/features/auth/session";
 import { getEngagementModule } from "@/features/reports/firebase-engagement-store";
@@ -25,7 +27,7 @@ export async function POST(request: Request) {
         { error: "Pilot approval required." },
         { status: 403, headers },
       );
-    const input = await request.json();
+    const input = await readBoundedJson(request) as { category?: unknown; latitude?: unknown; longitude?: unknown } | null;
     const configuration = await getPublicPilotConfiguration();
     if (
       !input ||
@@ -44,9 +46,12 @@ export async function POST(request: Request) {
         { error: "Choose valid coordinates and a category." },
         { status: 422, headers },
       );
-    const suggestions = await getEngagementModule().suggestDuplicates(input);
+    await protectMutation(resident.uid, "suggestions");
+    const suggestions = await getEngagementModule().suggestDuplicates({ category: input.category, latitude: input.latitude, longitude: input.longitude });
     return Response.json({ suggestions }, { headers });
   } catch (error) {
+    const failure = protectionResponse(error);
+    if (failure) return failure;
     return Response.json(
       { error: "Duplicate checking is unavailable. Retry later." },
       { status: error instanceof SyntaxError ? 400 : 503, headers },

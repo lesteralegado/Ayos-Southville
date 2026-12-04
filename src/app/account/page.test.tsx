@@ -16,6 +16,6 @@ beforeEach(() => vi.clearAllMocks());
 it("rejects unauthenticated access at the account boundary", async () => {
   mocks.getVerifiedResident.mockResolvedValue(null);
 
-  await expect(AccountPage()).rejects.toThrow("NEXT_REDIRECT");
+  await expect(AccountPage({})).rejects.toThrow("NEXT_REDIRECT");
   expect(mocks.redirect).toHaveBeenCalledWith("/sign-in?next=/account");
 });
