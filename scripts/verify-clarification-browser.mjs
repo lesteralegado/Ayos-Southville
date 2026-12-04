@@ -67,6 +67,7 @@ try {
     await page.addScriptTag({path:path.join(root,"node_modules/axe-core/axe.min.js")});
     assert.deepEqual(await page.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21aa"]}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))),[]);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.getByRole("radio",{name:t("Approve selected issue pin","Aprubahan ang napiling pin")}).check();
     await page.getByRole("button",{name:t("Approve and publish","Aprubahan at ilathala"),exact:true}).click();
     await page.waitForFunction(()=>window.__public?.location);
     assert.deepEqual(await page.evaluate(()=>window.__public.location),{latitude:14.281234567,longitude:121.126789123});

@@ -7,7 +7,7 @@ export const clarificationCopy = {
     reason: "Private review reason", accept: "Accept response and proposed corrections", decline: "Close without applying corrections", review: "Review response", history: "Previous clarification decisions",
     accepted: "Accepted", declined: "Closed without corrections", saving: "Saving…", saved: "Saved. The report has been refreshed.",
     failure: "Could not confirm this action. Your text is kept. Retry the same action, or reload if the report changed.", conflict: "This report changed. Reload before taking another action; your entered text is kept.", forbidden: "Your account cannot perform this action. Check your sign-in and participation access.",
-    retry: "Retry", reload: "Reload report", publish: "Publish reviewed correction", summary: "Public summary", area: "Public nearby landmark", privacy: "I reviewed this correction for private information. The selected concern pin will be public.",
+    retry: "Retry", reload: "Reload report", publish: "Publish reviewed correction", summary: "Public summary", area: "Public nearby landmark", privacy: "I reviewed this correction for private information.",
   },
   fil: {
     title: "Paglilinaw sa ulat", private: "Pribado ang mga tanong at sagot. Kailangang suriin ng operator ang pagwawasto bago ilathala.",
@@ -17,6 +17,6 @@ export const clarificationCopy = {
     reason: "Pribadong dahilan ng pagsusuri", accept: "Tanggapin ang sagot at mungkahing pagwawasto", decline: "Isara nang hindi inilalapat ang pagwawasto", review: "Suriin ang sagot", history: "Mga naunang pasya sa paglilinaw",
     accepted: "Tinanggap", declined: "Isinara nang walang pagwawasto", saving: "Sine-save…", saved: "Na-save. Na-refresh ang ulat.",
     failure: "Hindi makumpirma ang aksyon. Napanatili ang teksto. Subukang muli ang parehong aksyon, o i-reload kung nagbago ang ulat.", conflict: "Nagbago ang ulat. I-reload bago gumawa ng ibang aksyon; napanatili ang iyong teksto.", forbidden: "Hindi maaaring gawin ng account ang aksyon. Suriin ang pag-sign in at pahintulot sa pagsali.",
-    retry: "Subukang muli", reload: "I-reload ang ulat", publish: "Ilathala ang sinuring pagwawasto", summary: "Pampublikong buod", area: "Pampublikong kalapit na palatandaan", privacy: "Sinuri ko ang pagwawasto para sa pribadong impormasyon. Magiging pampubliko ang napiling pin ng concern.",
+    retry: "Subukang muli", reload: "I-reload ang ulat", publish: "Ilathala ang sinuring pagwawasto", summary: "Pampublikong buod", area: "Pampublikong kalapit na palatandaan", privacy: "Sinuri ko ang pagwawasto para sa pribadong impormasyon.",
   },
 } as const;

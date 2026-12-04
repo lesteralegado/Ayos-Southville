@@ -4,9 +4,9 @@ import { preparePublicDraft } from "./public-report-draft";
 const actor = { uid: "operator", roles: ["Administrator"] as const };
 const resident = { uid: "resident", roles: ["Resident"] as const };
 const reference = "AS-CLARIFY";
-function setup() {
+function setup(overrides: Partial<ModerationReport> = {}) {
   const report: ModerationReport = { reference, reporterUid: resident.uid, category: "streetlights", description: "Light near the entrance", nearbyLandmark: "Court", status: "Submitted", submittedAt: "2026-11-13T00:00:00Z", evidence: [], followers: ["neighbor"], affectedResidents: [], supportingEvidence: [], history: [], public: { summary: "Unpublished", area: "Court", media: [] } };
-  const store = createMemoryModerationStore({ reports: [report] });
+  const store = createMemoryModerationStore({ reports: [{ ...report, ...overrides }] });
   return { store, module: createModerationModule({ store }) };
 }
 it("privately requests, answers and reviews a correction without replacing the original or publishing it", async () => {
@@ -36,7 +36,7 @@ it("deduplicates delivery and rejects stale, concurrent and cross-owner replies"
   expect((await store.getReport(reference))?.history).toHaveLength(2);
   expect(await store.listNotifications(resident.uid)).toHaveLength(1);
 });
-it("preserves publication capabilities and requires privacy review for a public correction", async () => {
+it.each(["landmark", "pin"])("reviews the location before publishing a correction (%s)", async locationChoice => {
   const { store, module } = setup();
   await module.accept(actor, { reference, expectedRevision: 0, publicSummary: "Broken light", publicArea: "Court", approvedMedia: [], reason: "Reviewed" });
   const original = structuredClone((await store.getReport(reference))?.public);
@@ -49,9 +49,21 @@ it("preserves publication capabilities and requires privacy review for a public 
   const publication = { reference, expectedRevision: 4, operationId: "publish-1", publicSummary: "North entrance light", publicArea: "Court", privacyReviewed: true };
   await expect(module.publishClarification(coordinator, publication)).rejects.toMatchObject({ code: "FORBIDDEN" });
   await expect(module.publishClarification(actor, { ...publication, privacyReviewed: false })).rejects.toMatchObject({ code: "VALIDATION" });
-  await module.publishClarification(actor, publication);
-  await module.publishClarification(actor, publication);
-  expect((await store.getReport(reference))?.public).toMatchObject({ summary: "North entrance light", location: { latitude: 14.281234567, longitude: 121.126789123 } });
+  await expect(module.publishClarification(actor, publication)).rejects.toMatchObject({ code: "VALIDATION" });
+  await module.publishClarification(actor, { ...publication, locationChoice });
+  await module.publishClarification(actor, { ...publication, locationChoice });
+  expect((await store.getReport(reference))?.public.location).toEqual(locationChoice === "pin" ? { latitude: 14.281234567, longitude: 121.126789123 } : undefined);
+});
+it("preserves a legacy published pin when reviewing a text-only correction without private coordinates", async () => {
+  const location = { latitude: 14.281, longitude: 121.126 };
+  const { module, store } = setup({
+    approved: true, status: "Under review", public: { summary: "Court light", area: "Court", location, media: [] },
+    clarifications: [{ id: "q", question: "Which light?", actorUid: actor.uid, occurredAt: "2026-11-13", revision: 1,
+      response: { explanation: "North entrance", description: "North entrance light", actorUid: resident.uid, occurredAt: "2026-11-14" },
+      decision: { outcome: "accepted", reason: "Reviewed", actorUid: actor.uid, occurredAt: "2026-11-15", revision: 3 } }], revision: 3,
+  });
+  await module.publishClarification(actor, { reference, expectedRevision: 3, operationId: "legacy-text", publicSummary: "North entrance light", publicArea: "Court", privacyReviewed: true });
+  expect((await store.getReport(reference))?.public.location).toEqual(location);
 });
 it.each(["Rejected", "Duplicate", "Resolved", "Resident confirmed", "Archived"])("rejects answers after %s without restoring a closed report", async status => {
   const { store, module } = setup();

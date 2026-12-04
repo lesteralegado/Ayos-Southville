@@ -467,9 +467,9 @@ export function createModerationModule({
       report.public = {
         summary: requireText(input.publicSummary, "Public summary"),
         area: requireText(input.publicArea, "Public area"),
-        location: input.publicLocation,
+        location: input.publicLocation && selectedPin ? { latitude: selectedPin.latitude, longitude: selectedPin.longitude } : undefined,
         media: input.approvedMedia.map((asset) => ({
-          ...asset,
+          id: asset.id,
           alt: asset.alt.trim(),
         })),
       };

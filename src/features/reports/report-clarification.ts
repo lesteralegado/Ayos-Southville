@@ -104,14 +104,16 @@ export function createClarificationModule({ store, now }: { store: ModerationSto
       request.decision = { outcome: input.decision, reason: text(input.reason, "Review reason"), actorUid: actor.uid, occurredAt: now().toISOString(), revision: input.expectedRevision + 1 };
       await commit(actor, report, input, "clarification-reviewed");
     },
-    async publishClarification(actor: Operator, input: Action & { publicSummary: string; publicArea: string; privacyReviewed: boolean }) {
+    async publishClarification(actor: Operator, input: Action & { publicSummary: string; publicArea: string; privacyReviewed: boolean; locationChoice?: string }) {
       const report = await load(actor, input, "clarification-published");
       if (!report) return;
       if (!unpublishedCorrection(report) || pendingClarification(report) || input.privacyReviewed !== true) throw new ModerationValidationError("Review an accepted correction and its privacy before publishing.");
       const corrected = reviewedReportSource(report);
+      if (corrected.exactLocation && !["pin", "landmark"].includes(input.locationChoice ?? "")) throw new ModerationValidationError("Choose how to publish the location.");
       report.public.summary = text(input.publicSummary, "Public summary");
       report.public.area = text(input.publicArea, "Public area", 160);
-      if (corrected.exactLocation) report.public.location = { latitude: corrected.exactLocation.latitude, longitude: corrected.exactLocation.longitude };
+      if (input.locationChoice === "pin" && corrected.exactLocation) report.public.location = { latitude: corrected.exactLocation.latitude, longitude: corrected.exactLocation.longitude };
+      else if (corrected.exactLocation && input.locationChoice === "landmark") delete report.public.location;
       report.clarificationPublishedRevision = input.expectedRevision + 1;
       await commit(actor, report, input, "clarification-published", false);
     },

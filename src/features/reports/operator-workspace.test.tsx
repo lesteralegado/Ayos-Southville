@@ -84,11 +84,13 @@ it("retains an edited public draft and photo choices across conflict recovery to
   fireEvent.change(screen.getByLabelText("Public summary"), { target: { value: "Edited safe summary." } });
   fireEvent.click(screen.getByRole("checkbox", { name: "Approve photo 1" }));
   fireEvent.change(screen.getByLabelText("Alternative text for photo 1"), { target: { value: "Reviewed light." } });
+  fireEvent.click(screen.getByRole("radio", { name: "Publish landmark only" }));
   fireEvent.click(screen.getByRole("button", { name: "Approve and publish" }));
   await screen.findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await screen.findByText("Latest reports loaded. Review the current state before retrying.");
   expect(screen.getByLabelText("Public summary")).toHaveValue("Edited safe summary.");
   expect(screen.getByRole("checkbox", { name: "Approve photo 1" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Publish landmark only" })).toBeChecked();
   expect(screen.getByLabelText("Alternative text for photo 1")).toHaveValue("Reviewed light.");
 });

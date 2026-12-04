@@ -16,6 +16,7 @@ import { getModerationModule } from "./firebase-moderation-store";
 import { getReportModule } from "./firebase-report-store";
 import { readApprovedPublicEvidence } from "./firebase-evidence-store";
 import { archiveRequestedReport, changeResidentReport } from "./resident-report-actions";
+import { GET as discover } from "@/app/api/public-reports/route";
 import { preparePublicDraft } from "./public-report-draft";
 const actor = { uid: "operator", roles: ["Administrator"] as const };
 const reference = "AS-300001", originalId = "b".repeat(64), resolutionId = "a".repeat(64);
@@ -59,15 +60,24 @@ it("keeps clarification content private and rolls back a failed request atomical
   expect(await clarificationModule.listNotifications("resident")).toHaveLength(1);
   expect(JSON.stringify([...fixture.records].filter(([key]) => key.startsWith("auditEvents/")))).not.toMatch(/Private question|Private answer/);
 });
-it("publishes the resident's selected pin without shifting its coordinates", async () => {
+it.each([true, false])("projects only reviewed location and media fields (pin approved=%s)", async approvePin => {
   const pin = { latitude: 14.281234567, longitude: 121.126789123 };
   fixture.records.get("privateReports/" + reference)!.exactLocation = { ...pin, privateDetails: "Private gate instructions" };
   const moderation = getModerationModule();
   const draft = preparePublicDraft(await moderation.getPrivateReport(actor, reference));
-  await moderation.accept(actor, { ...acceptance, publicLocation: { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } });
+  const suppliedLocation = { latitude: Number(draft.latitude), longitude: Number(draft.longitude), privateDetails: "Private gate instructions" };
+  await moderation.accept(actor, { ...acceptance, ...(approvePin ? { publicLocation: suppliedLocation } : {}) });
   const published = await (await getReportModule()).getPublic(reference);
-  expect(published?.publicLocation).toEqual(pin);
-  expect(JSON.stringify(published)).not.toContain("Private gate instructions");
+  const response = await discover(new Request("https://example.test/api/public-reports"));
+  expect(response.status).toBe(200);
+  const feed = await response.json();
+  expect(feed.reports).toHaveLength(1);
+  for (const view of [published, feed.reports[0], fixture.records.get("publicReports/" + reference)]) {
+    expect(view.publicLocation).toEqual(approvePin ? pin : undefined);
+    expect(view.publicArea).toBe("Covered court");
+    expect(view.media).toEqual(acceptance.approvedMedia);
+    expect(JSON.stringify(view)).not.toMatch(/privateDetails|Private gate|reporterUid|private-evidence/);
+  }
 });
 it("withholds archived reports and public photos permanently, including stale and fresh operator updates", async () => {
   const moderation = await start();
