@@ -4,7 +4,7 @@ const fixture = vi.hoisted(() => ({ records: new Map<string, Record<string, unkn
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/firebase/admin", () => {
   const snapshot = (key: string) => ({ id: key.split("/").at(-1), exists: fixture.records.has(key), data: () => fixture.records.get(key) });
-  return { getFirebaseAdmin: () => ({ db: { collection(name: string) {
+  return { getFirebaseAdmin: () => ({ db: { getAll: (...refs: { get(): Promise<unknown> }[]) => Promise.all(refs.map(ref => ref.get())), collection(name: string) {
     return { doc: (id: string) => ({ get: async () => snapshot(`${name}/${id}`) }),
       where: (field: string, _operator: string, value: unknown) => ({ limit: (limit: number) => ({ get: async () => {
         if (fixture.unavailable) throw new Error("Sensitive Firebase credential details");
@@ -13,6 +13,12 @@ vi.mock("@/lib/firebase/admin", () => {
     };
   } } }) };
 });
+const session = vi.hoisted(() => ({ uid: null as string | null }));
+vi.mock("@/features/auth/session", () => ({
+  getVerifiedResident: async () => session.uid ? { uid: session.uid } : null,
+}));
+import ReportPage from "@/app/reports/[reference]/page";
+
 import { GET as discovery } from "@/app/api/public-reports/route";
 import { GET as insights } from "@/app/api/insights/route";
 import { getPublicCanonicalReference } from "./firebase-discovery";
@@ -84,4 +90,34 @@ it("keeps public browsing open for coverage pauses and restricts every public pr
   expect((await insights()).status).toBe(503);
   expect(await (await getReportModule()).getPublic("AS-ABC123")).toBeNull();
   expect(await getPublicCanonicalReference("AS-ABC123")).toBeNull();
+});
+
+it.each([false, true])("characterizes merged source links (formerly public=%s)", async formerlyPublic => {
+  const reference = formerlyPublic ? "AS-FORMER" : "AS-PRIVATE";
+  const canonicalReference = "AS-DEST";
+  const open = (id: string) => ReportPage({ params: Promise.resolve({ reference: id }) });
+  const sourceProjection = "publicReports/" + reference;
+  if (formerlyPublic) {
+    fixture.records.set(sourceProjection, accepted);
+    expect(await (await getReportModule()).getPublic(reference)).toBeTruthy();
+    fixture.records.delete(sourceProjection);
+  }
+  fixture.records.set("privateReports/" + reference, {
+    status: "Duplicate", canonicalReference, reporterUid: "owner", category: "streetlights",
+    description: "Synthetic private receipt", nearbyLandmark: "Synthetic landmark",
+    submittedAt: accepted.submittedAt, evidence: [], history: [],
+  });
+  for (const eligible of [true, false]) {
+    fixture.records.set("publicReports/" + canonicalReference, { ...accepted, approved: eligible });
+    for (const uid of [null, "other-resident"]) {
+      session.uid = uid;
+      const digest = eligible ? "NEXT_REDIRECT;replace;/reports/AS-DEST;307;" : "NEXT_HTTP_ERROR_FALLBACK;404";
+      await expect(open(reference)).rejects.toMatchObject({ digest });
+    }
+    session.uid = "owner";
+    const receipt = await open(reference);
+    expect(receipt.props.privateReceipt).toBe(true);
+    expect(receipt.props.ownedReport.canonicalReference).toBe(canonicalReference);
+    if (!eligible) await expect(open(canonicalReference)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+  }
 });
