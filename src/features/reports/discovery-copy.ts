@@ -23,7 +23,7 @@ export const discoveryCopy = {
     denied: "Pansamantalang hindi makuha ang pampublikong mga ulat. Subukang muli mamaya.", invalid: "May hindi suportadong filter ang link. Alisin ang mga filter upang magpatuloy.",
     capacity: "Kailangang ayusin ang koleksyon ng pilot bago maipakita ang kumpletong resulta. Subukang muli mamaya.",
     retry: "Subukang muli", clear: "Alisin ang mga filter", previous: "Nakaraang pahina", next: "Susunod na pahina", page: "Pahina", of: "ng",
-    demo: "Demonstration mode — gawa-gawang mga ulat, hindi tunay na aktibidad ng komunidad.", days: "araw", detail: "Tingnan ang ulat",
+    demo: "Demonstrasyon — gawa-gawang mga ulat, hindi tunay na aktibidad ng komunidad.", days: "araw", detail: "Tingnan ang ulat",
     mapError: "Hindi magamit ang mapa. Makikita pa rin ang bawat ulat sa listahan sa ibaba.", mapLoading: "Kinukuha ang mapa…",
     mapLabel: "Aprubadong pampublikong lokasyon ng mga ulat", listLabel: "Listahan ng aprubadong ulat",
     unmapped: "Bilang ng ulat sa bawat napiling punto ang marker; piliin ito para makita ang mga ulat. Nasa listahan pa rin ang mga ulat na walang nasuring punto sa mapa; hindi sila kasama sa mga filter ng layo.",

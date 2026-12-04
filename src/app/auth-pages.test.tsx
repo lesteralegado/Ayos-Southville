@@ -58,7 +58,7 @@ describe("resident authentication", () => {
   it("collects a private email and a separate public alias for registration", async () => {
     render(await RegisterPage({searchParams: Promise.resolve({next: "/reports/new"})}));
 
-    expect(screen.getByRole("heading", { name: /join the resident pilot/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Create account" })).toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toHaveAttribute("type", "email");
     expect(screen.getByLabelText(/public alias/i)).toHaveAttribute("autocomplete", "nickname");
     expect(screen.getByText(/email stays private/i)).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe("resident authentication", () => {
   it("offers an accessible sign-in form for returning residents", async () => {
     render(await SignInPage({}));
 
-    expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toBeRequired();
     expect(screen.getByLabelText(/password/i)).toBeRequired();
     expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();

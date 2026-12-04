@@ -1,5 +1,6 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
+import { DemoBanner, LocaleShell } from "@/features/i18n/locale-shell";
 import { ProductNavigation } from "./product-navigation";
 
 const route = vi.hoisted(() => ({ pathname: "/account/reports" }));
@@ -59,4 +60,27 @@ it("identifies report details as community reports and supports Filipino", () =>
   render(<ProductNavigation />);
   expect(screen.getByRole("link", { name: "Mga ulat sa komunidad" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("navigation", { name: "Pangunahing nabigasyon" })).toBeInTheDocument();
+});
+
+it.each(["getItem", "setItem"] as const)("keeps language switching usable when storage %s fails", method => {
+  const storage = vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new DOMException("Blocked", "SecurityError"); });
+  try {
+    render(<ProductNavigation />);
+    const english = screen.queryByRole("button", { name: "English" });
+    if (english) fireEvent.click(english);
+    fireEvent.click(screen.getByRole("button", { name: "Filipino" }));
+    expect(screen.getByRole("link", { name: "Mga ulat sa komunidad" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.getByRole("link", { name: "Community reports" })).toBeInTheDocument();
+  } finally { storage.mockRestore(); }
+});
+
+it("switches the synthetic-data notice with the shared language control", () => {
+  route.pathname = "/sign-in";
+  render(<LocaleShell initial="en"><DemoBanner /><ProductNavigation /></LocaleShell>);
+  expect(document.title).toBe("Sign in · Ayos Southville");
+  expect(screen.getByRole("status")).toHaveTextContent("Demonstration mode");
+  fireEvent.click(screen.getByRole("button", { name: "Filipino" }));
+  expect(document.title).toBe("Mag-sign in · Ayos Southville");
+  expect(screen.getByRole("status")).toHaveTextContent("Demonstrasyon · Gawa-gawang datos · Hindi opisyal na serbisyo");
 });

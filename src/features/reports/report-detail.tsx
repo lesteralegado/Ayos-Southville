@@ -44,7 +44,7 @@ export function ReportDetail({
         </Link>
       </header>
       <article className="detail-card">
-        {demonstration && <p className="privacy-note">{fil ? "Demonstration mode — gawa-gawang ulat." : "Demonstration mode — synthetic report."}</p>}
+        {demonstration && <p className="privacy-note">{fil ? "Demonstrasyon — gawa-gawang ulat." : "Demonstration mode — synthetic report."}</p>}
         <div className="receipt-banner">
           <strong>{fil ? "Reference ng ulat" : "Report reference"}</strong>
           <span>{report.reference}</span>

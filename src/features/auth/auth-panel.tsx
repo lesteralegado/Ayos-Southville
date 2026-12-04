@@ -24,8 +24,6 @@ const authCopy = {
     denied: "This action is unavailable. Contact the pilot desk if you need help.",
     limited: "Too many attempts. Wait before trying again.",
     expired: "Your sign-in expired. Sign in again to continue.",
-    registerTitle: "Join the resident pilot",
-    signInTitle: "Welcome back",
     registerLead: "Create a verified account to report concerns and follow progress.",
     signInLead: "Sign in to see your reports and resident-only actions.",
     email: "Email address",
@@ -51,8 +49,6 @@ const authCopy = {
     denied: "Hindi magagamit ang gawaing ito. Makipag-ugnayan sa pilot desk para sa tulong.",
     limited: "Masyadong maraming pagsubok. Maghintay bago subukan muli.",
     expired: "Nag-expire ang pag-sign in mo. Mag-sign in muli upang magpatuloy.",
-    registerTitle: "Sumali sa pilot ng mga residente",
-    signInTitle: "Maligayang pagbabalik",
     registerLead: "Gumawa ng verified account upang mag-ulat at sumubaybay ng progreso.",
     signInLead: "Mag-sign in upang makita ang iyong mga ulat at resident-only na gawain.",
     email: "Email address",
@@ -159,13 +155,13 @@ export function AuthPanel({ mode, nextPath }: AuthPanelProps) {
     <main className="auth-page" data-mode={mode}>
       <section className="auth-intro">
         <div>
-          <h1>{copy.introBefore} <em>{copy.introAccent}</em></h1>
+          <p className="auth-intro-title">{copy.introBefore} <em>{copy.introAccent}</em></p>
           <p>{copy.introLead}</p>
         </div>
       </section>
       <section className="auth-form-wrap">
         <div className="auth-form-card">
-          <h2>{resetting ? copy.forgot : isRegister ? copy.registerTitle : copy.signInTitle}</h2>
+          <h1>{resetting ? copy.forgot : isRegister ? copy.registerAction : copy.signInAction}</h1>
           <p>{isRegister ? copy.registerLead : copy.signInLead}</p>
           <form onSubmit={submit}>
             <label htmlFor={`${mode}-email`}>{copy.email}</label>

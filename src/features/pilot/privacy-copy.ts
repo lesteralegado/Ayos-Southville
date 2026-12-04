@@ -18,7 +18,7 @@ export const privacyCopy = {
     end: "Record the pilot end", endHelp: "This is a one-time operational decision. All participation stops; the 90-day record-retention deadline starts from midnight Asia/Manila on the chosen date. Do not record an end while the pilot is running.", date: "Pilot end date", endConfirm: "I confirm the pilot has ended and participation should stop.", recordEnd: "Record end and stop participation", ended: "Recorded pilot end",
   },
   fil: {
-    title: "Inyong privacy, inyong pasya", operations: "Pamamahala ng privacy sa pilot", home: "Mga ulat ng komunidad", account: "Lugar ng residente", admin: "Pamamahala", language: "Wika",
+    title: "Inyong privacy, inyong pasya", operations: "Pamamahala ng privacy sa pilot", home: "Mga ulat sa komunidad", account: "Lugar ng residente", admin: "Pamamahala", language: "Wika",
     intro: "Ang Ayos Southville ay malayang pilot na pinamumunuan ng mga residente. Pribado ang inyong pagkakakilanlan, eksaktong lokasyon, panloob na tala at hindi aprubadong litrato. Sinuring buod at bawat aprubadong litrato lamang ang pampubliko.",
     retention: "Gaano katagal itinatago ang impormasyon", periods: [
       ["Hindi naisumiteng upload", "Mawawala ang access pagkalipas ng 24 oras. Aalisin ng naka-iskedyul na cleanup ang mga naiwang file."],
