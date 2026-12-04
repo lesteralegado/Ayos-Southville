@@ -7,6 +7,7 @@ const root=process.cwd(),output=path.join(root,".scratch/reporting-flow-refineme
 await mkdir(output,{recursive:true});
 const fixture=`
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
+import {residentReportDetail} from '/src/features/reports/resident-report-detail.ts';
 import {ReportDetail} from '/src/features/reports/report-detail.tsx';
 import {resolutionOutcomeUpdate} from '/src/features/reports/resolution-copy.ts';
 import '/src/app/globals.css';
@@ -17,7 +18,7 @@ const report={reference:'AS-PROGRESS',category:'streetlights',publicSummary:'Bro
 const request={id:'question',question:'Private question about the entrance',actorUid:'operator',occurredAt:date,revision:1,...(state.answered?{response:{explanation:'Private answer',actorUid:'resident',occurredAt:date}}:{})};
 const owned={...report,reporterUid:'resident',description:'Original private description',nearbyLandmark:'Court',evidence:[],history:state.status==='Rejected'?[{action:'rejected:out-of-scope',occurredAt:date,reason:'Outside the pilot categories'}]:state.status==='Duplicate'?[{action:'merged-into:AS-CANONICAL',occurredAt:date,reason:'Same light as the original report'}]:timeline.map(event=>({...event,action:'status'})),...(state.question?{clarifications:[request]}:{}),...(state.archived?{archivedAt:date}:{}),...(state.archiveRequested?{removalRequestedAt:date}:{}),...(state.status==='Duplicate'?{canonicalReference:'AS-CANONICAL'}:{})};
 window.fetch=async(url,options)=>{if(options?.method==='PATCH'){const {input}=JSON.parse(options.body);setState({...state,status:input.response==='dispute'?'Under review':'Resident confirmed',disputed:input.response==='dispute'});}return Response.json({ok:true});};
-return <ReportDetail report={report} ownedReport={state.owner?owned:undefined} privateReceipt={state.owner} demonstration={!state.owner} archived={!!state.archived} canRespond={state.owner&&state.status==='Resolved'}/>;}
+return <ReportDetail report={state.status==='Rejected' && state.owner ? residentReportDetail(owned) : report} ownedReport={state.owner?owned:undefined} privateReceipt={state.owner} demonstration={!state.owner} archived={!!state.archived} canRespond={state.owner&&state.status==='Resolved'}/>;}
 createRoot(document.body).render(<Harness/>);`;
 const server=await createServer({root,configFile:false,cacheDir:path.join(root,"node_modules/.vite/verify-progress"),resolve:{alias:{"@":path.join(root,"src")}},oxc:{jsx:{runtime:"automatic"}},define:{"process.env":"{}"},optimizeDeps:{exclude:["next/link","next/navigation"]},server:{host:"127.0.0.1",port:4198,strictPort:true,watch:{ignored:["**/.next/**","**/.scratch/**"]}},plugins:[{name:"progress-fixture",enforce:"pre",resolveId(id){if(["/__progress.jsx","next/link","next/navigation"].includes(id))return "\0"+id;},async load(id){
 if(id==="\0next/link")return "import React from 'react';export default function Link({children,...props}){return React.createElement('a',props,children)}";
@@ -67,7 +68,7 @@ for(const [locale,width] of [["en",1440],["fil",390]]){
  await page.getByText(t("Published","Nailathala"),{exact:true}).waitFor();
  await show({status:"Under review",owner:true,archiveRequested:true});
  await page.getByText(t("Archive requested","Hiniling ang pag-archive"),{exact:true}).waitFor();
- for(const status of ["Rejected","Duplicate"]){await show({status,owner:true});assert.equal(await steps.count(),0);await page.getByText(status==="Rejected"?"Outside the pilot categories":"Same light as the original report").first().waitFor();}
+ for(const status of ["Rejected","Duplicate"]){await show({status,owner:true});assert.equal(await steps.count(),0);if(status==="Rejected"){await page.getByRole("link",{name:t("Submit a new report","Magsumite ng bagong ulat")}).waitFor();assert.equal(await page.getByText("Outside the pilot categories",{exact:true}).count(),1);}await page.getByText(status==="Rejected"?"Outside the pilot categories":"Same light as the original report").first().waitFor();}
  assert.equal(await page.getByRole("link",{name:/AS-CANONICAL/}).getAttribute("href"),"/reports/AS-CANONICAL");
  await show({status:"Resolved",owner:true,archived:true});assert.equal(await steps.count(),0);
  await page.screenshot({path:path.join(output,`progress-archived-${locale}.png`),fullPage:true});

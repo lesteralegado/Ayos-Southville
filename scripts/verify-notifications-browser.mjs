@@ -7,13 +7,17 @@ const root=process.cwd(),output=path.join(root,".scratch/reporting-flow-refineme
 await mkdir(output,{recursive:true});
 const fixture=`
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
+import {ResidentReportList} from '/src/features/reports/resident-report-list.tsx';
 import {NotificationCenter} from '/src/features/reports/notification-center.tsx';
 import {ReportUnavailable} from '/src/features/reports/report-unavailable.tsx';
 import '/src/app/globals.css';
 let read=false,preferences={emailEnabled:false,statusUpdates:true,followUpdates:true};
 const notice={id:'notice',residentUid:'resident',reference:'AS-PRIVATE',kind:'report-update',message:'Open your private report for the decision.',createdAt:'2026-11-17T00:00:00Z'};
 window.fetch=async(url,options)=>{if(options?.method==='PATCH'){const input=JSON.parse(options.body);if(input.notificationId)read=true;else preferences=input.preferences;}return Response.json({notifications:[{...notice,read}],preferences,unreadCount:read?0:1});};
-function Harness(){const [missing,setMissing]=useState(false);window.__missing=setMissing;return missing?<ReportUnavailable reference='AS-PRIVATE'/>:<NotificationCenter/>;}
+function Harness(){const [missing,setMissing]=useState(false);window.__missing=setMissing;if(missing==='history'){
+ const reports=['streetlights','former-service'].map(category=>({category,reference:'AS-'+category,description:'Synthetic concern',nearbyLandmark:'Court',evidence:[],status:'Submitted',submittedAt:notice.createdAt}));
+ return <ResidentReportList reports={reports} total={21} categories={[{id:'streetlights',label:{en:'Neighborhood lights',fil:'Mga ilaw sa lugar'}}]}/>;
+}return missing?<ReportUnavailable reference={missing===true?'AS-PRIVATE':undefined}/>:<NotificationCenter/>;}
 createRoot(document.body).render(<Harness/>);`;
 const server=await createServer({root,configFile:false,cacheDir:path.join(root,"node_modules/.vite/verify-notifications"),resolve:{alias:{"@":path.join(root,"src")}},oxc:{jsx:{runtime:"automatic"}},define:{"process.env":"{}"},optimizeDeps:{exclude:["next/link","next/navigation"]},server:{host:"127.0.0.1",port:4197,strictPort:true,watch:{ignored:["**/.next/**","**/.scratch/**"]}},plugins:[{name:"notifications-fixture",enforce:"pre",resolveId(id){if(["/__notifications.jsx","next/link","next/navigation"].includes(id))return "\0"+id;},async load(id){
 if(id==="\0next/link")return "import React from 'react';export default function Link({children,...props}){return React.createElement('a',props,children)}";
@@ -51,6 +55,14 @@ for(const [locale,width] of [["en",1440],["fil",390]]){
  assert.equal(await page.getByRole("link",{name:t("Back to updates","Bumalik sa mga update"),exact:true}).getAttribute("href"),"/account/notifications");
  assert.equal(await page.getByRole("link",{name:t("My reports","Aking mga ulat"),exact:true}).getAttribute("href"),"/account/reports");
  await page.screenshot({path:path.join(output,`notification-recovery-${locale}.png`),fullPage:true});await accessible();
+ await page.evaluate(()=>window.__missing("direct"));
+ assert.equal(await page.getByRole("link",{name:t("Community reports","Mga ulat ng komunidad")}).getAttribute("href"),"/");
+ assert.equal(await page.getByText("AS-PRIVATE").count(),0);
+ await page.evaluate(()=>window.__missing("history"));
+ await page.getByText(t("Neighborhood lights","Mga ilaw sa lugar"),{exact:true}).waitFor();
+ await page.getByText("former service",{exact:true}).waitFor();
+ await page.locator('a[href="#notifications"]').filter({hasText:t("Unread updates: 0","May hindi pa nababasang update: 0")}).waitFor();
+ await page.locator('a[href="#report-history"]').filter({hasText:t("Total reports: 21","Kabuuang mga ulat: 21")}).waitFor();
  assert.deepEqual(errors,[]);await page.close();
 }
 console.log("PASS: bilingual notification destinations, keyboard read state, inline preference confirmation, retained inbox, missing-report recovery, responsive layout and axe.");
