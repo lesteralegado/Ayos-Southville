@@ -50,6 +50,7 @@ it("returns bounded public errors without credentials, partial counts, or demo f
   fixture.unavailable = false;
   const invalid = await discovery(new Request("https://example.test/api/public-reports?date=bad"));
   expect(invalid.status).toBe(422);
+  expect(await invalid.json()).toMatchObject({ invalidFilters: ["date"] });
   for (let i = 0; i < 501; i++) fixture.records.set(`publicReports/AS-${i}`, accepted);
   expect((await discovery(new Request("https://example.test/api/public-reports"))).status).toBe(503);
   expect((await insights()).status).toBe(503);
