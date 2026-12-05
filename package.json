@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "verify:connected": "node scripts/local-emulators.mjs smoke",
     "local:check": "node scripts/local-emulators.mjs check",
     "local:emulators": "node scripts/local-emulators.mjs emulators",
     "local:app": "node scripts/local-emulators.mjs app",

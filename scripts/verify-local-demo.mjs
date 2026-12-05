@@ -29,6 +29,7 @@ async function signIn(name) {
   const { idToken, localId } = await response.json();
   assert.equal(localId, 'local-' + name);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  await context.routeWebSocket(/\/next\/webpack-hmr|\/_next\/webpack-hmr/, () => {});
   contexts.push(context);
   await json(context, '/api/session', 'POST', { idToken });
   return context;
@@ -101,7 +102,8 @@ try {
   const queued = (await json(operator, '/api/moderation?reference=' + rejected.reference)).report;
   await json(operator, '/api/moderation', 'PATCH', { action: 'reject', input: { reference: rejected.reference, expectedRevision: queued.revision ?? 0, category: 'out-of-scope', reason: 'Synthetic test concern is outside the pilot categories.' } });
   await page.goto(base + '/reports/' + rejected.reference);
-  await page.getByText('Synthetic test concern is outside the pilot categories.', { exact: false }).waitFor();
+  await page.locator('.detail-card .status').filter({ hasText: /^Rejected$/ }).waitFor();
+  await page.locator('.report-progress').getByText('Synthetic test concern is outside the pilot categories.', { exact: true }).waitFor();
   assert.ok(!(await page.locator('body').innerText()).includes('until it is approved'));
   const artifacts = '.scratch/simplified-product-flow/artifacts';
   await mkdir(artifacts, { recursive: true });

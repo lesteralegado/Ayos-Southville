@@ -62,3 +62,14 @@ Keep the current query for this pilot. Before raising capacity or responding to 
 The comparable empty and loaded timings suggest the cold browser path deserves more investigation than reducing the displayed page size. Prototype server-rendering the first list page before adopting it. Compare first visible results and total bytes on the same profile with real database latency, avoid a duplicate hydration fetch, and verify that restriction and expiry checks still govern every response. Keep MapLibre deferred.
 
 A separate synthetic signed-in navigation test recorded three summary requests across mount at home, a same-path rerender, navigation to Account and return home. The same-path render added zero. Filters and paging do not change the pathname. Count deduplication would therefore benefit repeated cross-route visits, with no measured benefit to anonymous discovery. Keep current refresh behavior for the pilot. If signed-in telemetry shows meaningful cost, test short-lived per-session reuse with immediate invalidation after report submission, withdrawal and account changes.
+
+## Connected browser checks
+
+Run `npm ci`, install Chromium with `npx playwright install chromium`, and run `npm run verify:connected` with Node 24 and Java 21. The command starts disposable loopback Firebase emulators and the application on port 3001. Start with these ports free. The connected-browser CI job runs the same command on pull requests and the default branch.
+
+| Coverage | Evidence |
+| --- | --- |
+| Browser automation | Chromium exercises resident and operator sign-in destinations, restricted access, moderation decisions, and public search with storage blocked. Axe checks the main content of public results, filtered results and the map view. |
+| Simulated services | Auth, Firestore and Storage use the Firebase emulators. The map scenario blocks external tiles and follows a landmark-only result through the list. |
+| Physical devices | This command uses desktop Chromium with a mobile viewport. Physical-device verification is separate. |
+| Hosted verification | The job tests a loopback application. Hosted authentication, delivery and deployed accessibility require separate evidence. |
