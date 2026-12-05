@@ -1,14 +1,16 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const fixture = vi.hoisted(() => ({ records: new Map<string, Record<string, unknown>>(), unavailable: false }));
+const fixture = vi.hoisted(() => ({ records: new Map<string, Record<string, unknown>>(), unavailable: false, pointReads: [] as string[], querySizes: [] as number[] }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/firebase/admin", () => {
   const snapshot = (key: string) => ({ id: key.split("/").at(-1), exists: fixture.records.has(key), data: () => fixture.records.get(key) });
   return { getFirebaseAdmin: () => ({ db: { getAll: (...refs: { get(): Promise<unknown> }[]) => Promise.all(refs.map(ref => ref.get())), collection(name: string) {
-    return { doc: (id: string) => ({ get: async () => snapshot(`${name}/${id}`) }),
+    return { doc: (id: string) => ({ get: async () => { fixture.pointReads.push(name); return snapshot(`${name}/${id}`); } }),
       where: (field: string, _operator: string, value: unknown) => ({ limit: (limit: number) => ({ get: async () => {
         if (fixture.unavailable) throw new Error("Sensitive Firebase credential details");
-        return { docs: [...fixture.records].filter(([key, data]) => key.startsWith(`${name}/`) && data[field] === value).slice(0, limit).map(([key]) => snapshot(key)) };
+        const docs = [...fixture.records].filter(([key, data]) => key.startsWith(`${name}/`) && data[field] === value).slice(0, limit).map(([key]) => snapshot(key));
+        fixture.querySizes.push(docs.length);
+        return { docs };
       } }) }),
     };
   } } }) };
@@ -119,5 +121,31 @@ it.each([false, true])("characterizes merged source links (formerly public=%s)",
     expect(receipt.props.privateReceipt).toBe(true);
     expect(receipt.props.ownedReport.canonicalReference).toBe(canonicalReference);
     if (!eligible) await expect(open(canonicalReference)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+  }
+});
+
+it.each([0, 500, 501])("measures discovery reads and deterministic page boundaries with %i approved documents", async volume => {
+  for (let i = volume - 1; i >= 0; i--) {
+    fixture.records.set("publicReports/AS-" + String(i).padStart(4, "0"), { ...accepted, category: i % 2 ? "roads-drainage" : "streetlights" });
+  }
+  for (const query of ["", "category=streetlights", "category=streetlights&page=2", "category=streetlights&page=2&view=map"]) {
+    fixture.pointReads.length = 0;
+    fixture.querySizes.length = 0;
+    const response = await discovery(new Request("https://example.test/api/public-reports?" + query));
+    expect(fixture.pointReads.toSorted()).toEqual(["pilotConfiguration", "pilotOperations", "pilotOperations"]);
+    expect(fixture.querySizes).toEqual([volume]);
+    const body = await response.json();
+    if (volume > 500) {
+      expect(response.status).toBe(503);
+      expect(body.code).toBe("CAPACITY");
+    } else {
+      expect(response.status).toBe(200);
+      expect(body.total).toBe(query ? volume / 2 : volume);
+      const offset = query.includes("page=2") ? 20 : 0;
+      expect(body.reports.map((row: {reference: string}) => row.reference)).toEqual(
+        Array.from({ length: Math.min(volume, 20) }, (_, index) => "AS-" + String((offset + index) * (query ? 2 : 1)).padStart(4, "0"))
+      );
+      expect(JSON.stringify(body)).not.toMatch(/private@example|privateStoragePath|operatorUid/);
+    }
   }
 });

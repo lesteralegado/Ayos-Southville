@@ -84,3 +84,26 @@ it("switches the synthetic-data notice with the shared language control", () => 
   expect(document.title).toBe("Mag-sign in · Ayos Southville");
   expect(screen.getByRole("status")).toHaveTextContent("Demonstrasyon · Gawa-gawang datos · Hindi opisyal na serbisyo");
 });
+
+it("measures the resident summary requests across same-path renders and route navigation", async () => {
+  const fetcher = vi.fn(async (url: string) => { expect(url).toBe("/api/reports?summary=1"); return Response.json({ reportCount: 3 }); });
+  vi.stubGlobal("fetch", fetcher);
+  const original = route.pathname;
+  try {
+    const nav = <ProductNavigation signedIn roles={["Resident"]} />;
+    route.pathname = "/";
+    const view = render(nav);
+    await screen.findByText("3");
+    for (const pathname of ["/", "/account", "/"]) {
+      await act(async () => {
+        route.pathname = pathname;
+        view.rerender(<ProductNavigation signedIn roles={["Resident"]} />);
+      });
+    }
+    expect(fetcher).toHaveBeenCalledTimes(3);
+
+  } finally {
+    route.pathname = original;
+    vi.unstubAllGlobals();
+  }
+});
