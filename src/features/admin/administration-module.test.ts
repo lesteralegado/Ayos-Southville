@@ -34,3 +34,14 @@ describe("pilot administration boundary", () => {
     ]);
     expect(configuration.destinations).toHaveLength(3);
   });});
+it("audits the confirmed access decision for its target and rejects unauthorized or blank-reason changes", async () => {
+  const other = { uid: "neighbor", roles: ["Resident" as const], access: "approved" as const };
+  const administration = createAdministrationModule({ store: createMemoryAdministrationStore({ users: [other, { ...other, uid: "target" }] }) });
+  const change = { uid: "target", access: "revoked" as const, reason: "Participant requested removal" };
+  await expect(administration.setAccess(resident, change)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(administration.setAccess(admin, { ...change, reason: " " })).rejects.toMatchObject({ code: "VALIDATION" });
+  expect(await administration.listAudit(admin)).toHaveLength(0);
+  await administration.setAccess(admin, change);
+  expect(await administration.listUsers(admin)).toEqual(expect.arrayContaining([other, { ...other, uid: "target", access: "revoked" }]));
+  expect(await administration.listAudit(admin)).toEqual([expect.objectContaining({ target: "target", actorUid: admin.uid, reason: change.reason })]);
+});
