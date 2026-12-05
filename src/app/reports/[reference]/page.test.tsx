@@ -29,3 +29,8 @@ it.each([false, true])("authenticates notification targets before canonical redi
   fixture.signedIn = false; fixture.published = published;
   await expect(ReportPage({ params: Promise.resolve({ reference: "AS-TARGET" }), searchParams: Promise.resolve({ from: "notification" }) })).rejects.toThrow("redirect:/sign-in?next=%2Freports%2FAS-TARGET%3Ffrom%3Dnotification");
 });
+
+it.each(["AS-MISSING", "AS-PRIVATE"])("uses the same public not-found response for %s", async reference => {
+  fixture.signedIn = false; fixture.canonical = null;
+  await expect(ReportPage({ params: Promise.resolve({ reference }) })).rejects.toThrow("not-found");
+});

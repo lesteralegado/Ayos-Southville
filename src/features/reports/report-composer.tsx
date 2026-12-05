@@ -200,7 +200,7 @@ export function ReportComposer({
                   <button
                     type="button"
                     className="button button-quiet"
-                    disabled={pending}
+                    disabled={pending || !!savedDraft.submittedEvidence}
                     onClick={discardDraft}
                   >
                     {message.discard}
@@ -208,6 +208,14 @@ export function ReportComposer({
                 </div>
               </div>
             )}
+          {ambiguous && residentUid && <button className="button button-quiet" type="button" onClick={() => void workflow.submit(true)}>
+            {fil ? "Tingnan ang receipt at burahin ang draft kung wala pang nakumpirma" : "Check receipt and discard draft if none is confirmed"}
+          </button>}
+          <label><input type="checkbox" checked={workflow.saveOnDevice}
+            disabled={pending || ambiguous || !!(savedDraft && savedDraft.idempotencyKey !== draft.idempotencyKey)}
+            onChange={(event) => workflow.chooseDeviceSave(event.target.checked)} />
+            {fil ? "I-save ang draft sa device na ito" : "Save draft on this device"}</label>
+          <p>{fil ? "Kasama ang teksto, pribadong lokasyon, mga larawan at detalye para mabawi ang receipt. Mag-e-expire ang draft 24 oras matapos i-save. Maaari itong burahin sa pag-sign out." : "Includes text, private location, photos and receipt recovery details. The draft expires 24 hours after saving. You can clear it at sign-out."}</p>
           {storageError && (
             <p role="status" className="field-error">
               {fil
@@ -237,7 +245,7 @@ export function ReportComposer({
             )}
             <fieldset
               className="composer-fields"
-              disabled={pending || ambiguous}
+              disabled={pending || ambiguous || !!(savedDraft && savedDraft.idempotencyKey !== draft.idempotencyKey)}
             >
               <legend className="sr-only">
                 {fil ? "Detalye ng concern" : "Concern details"}
@@ -391,6 +399,7 @@ export function ReportComposer({
                 <summary>{flowCopy.photos}</summary>
                 <EvidencePicker
                   key={draft.idempotencyKey}
+                  saveOnDevice={workflow.saveOnDevice}
                   owner={residentUid}
                   draftKey={draft.idempotencyKey}
                   locale={locale}

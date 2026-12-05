@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { operatingCopy } from "@/features/i18n/operating-copy";
 import type { PilotOperations } from "@/features/admin/pilot-operations";
 import type { EvidenceAsset } from "./report-module";
 import type { DuplicateSuggestion } from "./engagement-module";
-import { clearLocalPhotos } from "./evidence-drafts";
+import { clearLocalPhotos, deviceDraftKey } from "./evidence-drafts";
 import { residentFlowCopy } from "./resident-flow-copy";
 
-const draftKey = "ayos-report-draft-v1";
+const draftLifetime = 24 * 60 * 60 * 1000;
 const draftEvent = "ayos-report-draft-change";
 type Draft = {
   version: 1;
@@ -39,7 +39,8 @@ const blankDraft = (): Draft => ({
 type FieldIssues = Record<string, string>;
 function subscribe(onChange: () => void) {
   window.addEventListener(draftEvent, onChange);
-  return () => window.removeEventListener(draftEvent, onChange);
+  window.addEventListener("storage", onChange);
+  return () => { window.removeEventListener(draftEvent, onChange); window.removeEventListener("storage", onChange); };
 }
 function readDraft(key: string) {
   try {
@@ -48,7 +49,7 @@ function readDraft(key: string) {
     return null;
   }
 }
-function parseDraft(value: string | null): Draft | null {
+function parseDraft(value: string | null): (Draft & { expiresAt?: number; submittedEvidence?: EvidenceAsset[] }) | null {
   if (!value) return null;
   try {
     const draft = JSON.parse(value);
@@ -89,14 +90,38 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
   const networkError = fil
     ? "Hindi makumpirma ang submission. Huwag baguhin ang draft; subukan muli upang mabawi ang parehong receipt nang walang duplicate."
     : "We could not confirm the submission. Keep this draft unchanged and retry to recover the same receipt without creating a duplicate.";
-  const storageKey = residentUid ? `${draftKey}:${residentUid}` : draftKey;
+  const storageKey = deviceDraftKey(residentUid);
+  const [saveOnDevice, setSaveOnDevice] = useState(false);
+  const frozenEvidence = useRef<EvidenceAsset[] | undefined>(undefined);
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const savedText = useSyncExternalStore(
     subscribe,
     () => readDraft(storageKey),
     () => null,
   );
-  const savedDraft = useMemo(() => parseDraft(savedText), [savedText]);
+  const stored = useMemo(() => parseDraft(savedText), [savedText]);
+  const expired = stored?.expiresAt !== undefined && stored.expiresAt <= Date.now();
+  const savedDraft = expired ? null : stored;
+  useEffect(() => {
+    if (!stored || readDraft(storageKey) !== savedText) return;
+    try {
+      if (expired) {
+        localStorage.removeItem(storageKey);
+        if (residentUid) void clearLocalPhotos(residentUid, stored.idempotencyKey).catch(() => undefined);
+      } else if (stored.expiresAt === undefined) {
+        localStorage.setItem(storageKey, JSON.stringify({ ...stored, expiresAt: Date.now() + draftLifetime }));
+      } else {
+        const timer = window.setTimeout(() => {
+          if (readDraft(storageKey) !== savedText) return;
+          try { localStorage.removeItem(storageKey); } catch { return; }
+          if (residentUid) void clearLocalPhotos(residentUid, stored.idempotencyKey).catch(() => undefined);
+          window.dispatchEvent(new Event(draftEvent));
+        }, Math.max(0, stored.expiresAt - Date.now()));
+        return () => window.clearTimeout(timer);
+      }
+      window.dispatchEvent(new Event(draftEvent));
+    } catch { /* Storage can become unavailable between read and write. */ }
+  }, [expired, residentUid, savedText, storageKey, stored]);
   const [issues, setIssues] = useState<FieldIssues>({});
   const [submitError, setSubmitError] = useState("");
   const [phase, setPhase] = useState<"editing" | "pending" | "ambiguous" | "refused" | "confirmed">("editing");
@@ -116,26 +141,37 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
   async function refreshAvailability() {
     setCheckingAvailability(true);
     try {
-      const response = await fetch("/api/pilot-status", { cache: "no-store" });
+      const response = await fetch("/api/pilot-status", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
       if (!response.ok) throw new Error("Unavailable");
       setAvailability(await response.json());
       setAvailabilityConfirmed(true);
       setSubmitError("");
     } catch {
+      setAvailabilityConfirmed(false);
       setSubmitError(operatingCopy(locale, "availabilityCouldNotBeConfirmedYourDraftRemains"));
     } finally { setCheckingAvailability(false); }
   }
-  useEffect(() => {
-    if (!draft.category && !draft.description && !draft.nearbyLandmark) return;
+  const persist = useCallback((current: Draft, submittedEvidence?: EvidenceAsset[]) => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(draft));
-    } catch {
-      queueMicrotask(() => setStorageError(true));
-    }
-  }, [draft, storageKey]);
+      const existing = parseDraft(readDraft(storageKey));
+      if (existing && existing.idempotencyKey !== current.idempotencyKey) { setStorageError(true); return; }
+      localStorage.setItem(storageKey, JSON.stringify({ ...current, submittedEvidence, expiresAt: Date.now() + draftLifetime }));
+      window.dispatchEvent(new Event(draftEvent));
+    } catch { setStorageError(true); }
+  }, [storageKey]);
+  useEffect(() => {
+    if (!saveOnDevice) return;
+    persist(draft, frozenEvidence.current);
+  }, [draft, saveOnDevice, persist]);
 
+  function chooseDeviceSave(enabled: boolean) {
+    if (pending || ambiguous || (savedDraft && savedDraft.idempotencyKey !== draft.idempotencyKey)) return;
+    setSaveOnDevice(enabled);
+    if (!enabled) clearDraft();
+  }
   function update<Key extends keyof Draft>(key: Key, value: Draft[Key]) {
     if (submitting.current || pending || ambiguous || phase === "confirmed") return;
+    frozenEvidence.current = undefined;
     setDraft((current) => ({ ...current, [key]: value }));
     if (["category", "latitude", "longitude"].includes(key)) {
       setDuplicatesReviewed(false);
@@ -144,7 +180,7 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
   }
   function clearDraft(key = draft.idempotencyKey) {
     try {
-      localStorage.removeItem(storageKey);
+      if (parseDraft(readDraft(storageKey))?.idempotencyKey === key) localStorage.removeItem(storageKey);
     } catch {
       /* Receipt is authoritative even without device storage. */
     }
@@ -156,6 +192,9 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
   }
   function discardDraft() {
     if (submitting.current || pending || ambiguous || phase === "confirmed") return;
+    if (savedDraft?.submittedEvidence) return;
+    setSaveOnDevice(false);
+    frozenEvidence.current = undefined;
     clearDraft(savedDraft?.idempotencyKey ?? draft.idempotencyKey);
     setDraft(blankDraft());
     setIssues({});
@@ -211,7 +250,7 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
         : "Confirm the public summary.";
     return next;
   }
-  async function submit() {
+  async function submit(discardAfterLookup = false) {
     if (submitting.current || phase === "confirmed") return;
     submitting.current = true;
     try {
@@ -220,7 +259,7 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
         try {
           const response = await fetch(
             `/api/reports/receipt?draftKey=${encodeURIComponent(draft.idempotencyKey)}`,
-            { cache: "no-store" },
+            { cache: "no-store", signal: AbortSignal.timeout(15_000) },
           );
           if (response.ok) {
             const receipt = (await response.json()) as { reference: string; withdrawn?: boolean };
@@ -233,6 +272,20 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
             return;
           }
           if (response.status !== 404) throw new Error("Receipt unconfirmed");
+          if (discardAfterLookup) {
+            clearDraft();
+            frozenEvidence.current = undefined;
+            setSaveOnDevice(false);
+            setDraft(blankDraft());
+            setEvidence([]);
+            setSuggestions([]);
+            setDuplicatesReviewed(false);
+            setIssues({});
+            setResumed(false);
+            setSubmitError("");
+            setPhase("editing");
+            return;
+          }
         } catch {
           setPhase("ambiguous");
           setSubmitError(networkError);
@@ -260,6 +313,7 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
           draft.longitude
         ) {
           const response = await fetch("/api/reports/suggestions", {
+            signal: AbortSignal.timeout(30_000),
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -268,6 +322,12 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
               longitude: Number(draft.longitude),
             }),
           });
+          if (response.status === 429) {
+            setPhase("refused");
+            setSubmitError(fil ? "Naabot ang limit ng paghahanap. Nananatili ang draft. Subukan muli pagkalipas ng isang oras."
+              : "You reached the duplicate lookup limit. Your draft is still here. Try again in an hour.");
+            return;
+          }
           if (!response.ok) throw new Error("Duplicate check unavailable");
           const result = (await response.json()) as {
             suggestions: DuplicateSuggestion[];
@@ -279,7 +339,10 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
           setDuplicatesReviewed(true);
         }
         submissionStarted = true;
+        frozenEvidence.current ??= evidence;
+        if (saveOnDevice) persist(draft, frozenEvidence.current);
         const response = await fetch("/api/reports", {
+          signal: AbortSignal.timeout(30_000),
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
@@ -293,7 +356,7 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
                     privateDetails: draft.privateLocationDetails,
                   }
                 : undefined,
-            evidence,
+            evidence: frozenEvidence.current,
           }),
         });
         const result = (await response.json()) as {
@@ -302,6 +365,10 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
           issues?: FieldIssues;
           code?: string;
         };
+        if (result.code === "INTAKE_PAUSED" || [401, 403, 422].includes(response.status)) {
+          frozenEvidence.current = undefined;
+          if (saveOnDevice) persist(draft);
+        }
         if (result.code === "INTAKE_PAUSED") {
           setAvailability({ intakePaused: true, explanation: { en: "", fil: "" }, resumesAt: "" });
           setAvailabilityConfirmed(false);
@@ -356,6 +423,7 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
     }
   }
   function recoverWithdrawal() {
+    setSaveOnDevice(false); frozenEvidence.current = undefined;
     clearDraft(); setDraft(blankDraft()); setEvidence([]); setUploadBlocked(false); setResumed(false); setReference(undefined); setPhase("refused"); setSubmitError(residentFlowCopy[locale].withdrawn);
   }
   async function supportSuggestion(reference: string) {
@@ -364,7 +432,8 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
     setPhase("pending");
     try {
       const response = await fetch(`/api/reports/${reference}/engagement`, {
-        method: "POST",
+        signal: AbortSignal.timeout(30_000),
+          method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "affected", active: true }),
       });
@@ -387,9 +456,13 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
 
   function resumeDraft() {
     if (!savedDraft || submitting.current || pending || ambiguous || phase === "confirmed") return;
-    setDraft(savedDraft);
+    const { expiresAt, submittedEvidence, ...fields } = savedDraft;
+    if (expiresAt !== undefined && expiresAt <= Date.now()) { discardDraft(); return; }
+    frozenEvidence.current = submittedEvidence;
+    setSaveOnDevice(true);
+    setDraft(fields);
     setResumed(true);
-    setPhase("editing");
+    setPhase(submittedEvidence ? "ambiguous" : "editing");
     setIssues({});
     setSubmitError("");
     setDuplicatesReviewed(false);
@@ -401,7 +474,7 @@ export function useReportSubmission({ residentUid, categories, operatingStatus, 
     setSuggestions([]);
   }
   return {
-    phase, reference, draft, savedDraft, issues, submitError, pending, ambiguous, resumed,
+    saveOnDevice, chooseDeviceSave, phase, reference, draft, savedDraft, issues, submitError, pending, ambiguous, resumed,
     availability, availabilityConfirmed, checkingAvailability, storageError,
     suggestions, duplicatesReviewed, uploadBlocked,
     update, resumeDraft, discardDraft, submit, supportSuggestion, refreshAvailability, reviewDuplicates,

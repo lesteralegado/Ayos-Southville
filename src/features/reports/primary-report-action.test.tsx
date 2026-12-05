@@ -21,6 +21,14 @@ it("keeps the resident pin precise and accepts its decimal coordinates in the ap
   fireEvent.click(screen.getByText("Edit public details"));
   const latitude = screen.getByLabelText("Pin latitude") as HTMLInputElement;
   const longitude = screen.getByLabelText("Pin longitude") as HTMLInputElement;
+  fireEvent.click(screen.getByRole("button", { name: "Approve and publish" }));
+  expect(mutate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("radio", { name: "Publish landmark only" }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve and publish" }));
+  expect(mutate.mock.calls[0][1]).not.toHaveProperty("publicLocation");
+  expect(mutate.mock.calls[0][1].approvedMedia).toEqual([]);
+  mutate.mockClear();
+  fireEvent.click(screen.getByRole("radio", { name: "Approve selected issue pin" }));
   expect(latitude.valueAsNumber).toBe(pin.latitude);
   expect(longitude.valueAsNumber).toBe(pin.longitude);
   expect(latitude.checkValidity()).toBe(true);

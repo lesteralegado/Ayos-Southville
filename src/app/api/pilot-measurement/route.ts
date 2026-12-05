@@ -6,15 +6,17 @@ import { getPilotMeasurement } from "@/features/pilot/firebase-pilot-measurement
 import { PilotMeasurementConflictError, PilotMeasurementForbiddenError, PilotMeasurementValidationError } from "@/features/pilot/pilot-measurement";
 const response = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "private, no-store" } });
 export async function GET() {
-  const actor = await getVerifiedOperator();
-  if (!actor) return response({ error: "Authentication required.", code: "AUTHENTICATION" }, 401);
-  try { return response(await getPilotMeasurement().read(actor)); } catch (error) { return failure(error); }
+  try {
+    const actor = await getVerifiedOperator();
+    if (!actor) return response({ error: "Authentication required.", code: "AUTHENTICATION" }, 401);
+    return response(await getPilotMeasurement().read(actor));
+  } catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {
   if (!isSameOrigin(request) || !request.headers.get("content-type")?.startsWith("application/json")) return response({ error: "Invalid request.", code: "FORBIDDEN" }, 403);
-  const actor = await getVerifiedOperator();
-  if (!actor) return response({ error: "Authentication required.", code: "AUTHENTICATION" }, 401);
   try {
+    const actor = await getVerifiedOperator();
+    if (!actor) return response({ error: "Authentication required.", code: "AUTHENTICATION" }, 401);
     const input = await readBoundedJson(request) as Record<string, unknown>, measurement = getPilotMeasurement();
     if (input?.action === "start-trial") await measurement.startTrial(actor, input);
     else if (input?.action === "review-trial") await measurement.reviewTrial(actor, input);

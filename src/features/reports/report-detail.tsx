@@ -33,6 +33,9 @@ export function ReportDetail({
 }) {
   const { locale } = useLocale();
   const fil = locale === "fil";
+  const primaryRejection = privateReceipt && !archived && report.status === "Rejected"
+    ? ownedReport?.history?.filter(item => item.action.startsWith("rejected:")).at(-1)
+    : undefined;
   return (
     <main className="detail-page">
       <header className="composer-header">
@@ -44,7 +47,7 @@ export function ReportDetail({
         </Link>
       </header>
       <article className="detail-card">
-        {demonstration && <p className="privacy-note">{fil ? "Demonstration mode — gawa-gawang ulat." : "Demonstration mode — synthetic report."}</p>}
+        {demonstration && <p className="privacy-note">{fil ? "Demonstrasyon — gawa-gawang ulat." : "Demonstration mode — synthetic report."}</p>}
         <div className="receipt-banner">
           <strong>{fil ? "Reference ng ulat" : "Report reference"}</strong>
           <span>{report.reference}</span>
@@ -60,6 +63,7 @@ export function ReportDetail({
         </div>
         <h1>{report.publicSummary}</h1>
         <ReportProgress report={report} locale={locale} ownedReport={ownedReport} archived={archived} />
+        {privateReceipt && report.status === "Rejected" && <Link className="button button-quiet" href="/reports/new">{fil ? "Magsumite ng bagong ulat" : "Submit a new report"}</Link>}
         {privateReceipt && ownedReport?.canonicalReference && <p><Link href={`/reports/${ownedReport.canonicalReference}`}>{fil ? "Kaugnay na ulat" : "Related report"}: {ownedReport.canonicalReference}</Link></p>}
         {ownedReport && <ResidentClarification key={ownedReport.reference + ":" + ownedReport.revision} report={ownedReport} />}
         <p className="report-place">
@@ -99,7 +103,7 @@ export function ReportDetail({
                 <span className="timeline-dot" />
                 <div>
                   <strong>{publicTimelineLabel(event, locale)}</strong>
-                  {event.update && (
+                  {event.update && !(event.status === "Rejected" && event.occurredAt === primaryRejection?.occurredAt && event.update.en === primaryRejection.reason) && (
                     <p><ReportUpdate update={event.update} locale={locale} /></p>
                   )}
                   <time dateTime={event.occurredAt}>

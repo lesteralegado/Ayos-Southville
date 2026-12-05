@@ -11,7 +11,6 @@ const copy = {
     eyebrow: "Resident space",
     greeting: "Hello",
     body: "Your verified identity stays private. Only your public alias appears beside future community activity.",
-    newReport: "Report a concern",
     myReports: "My reports",
     notifications: "Notifications",
   },
@@ -19,7 +18,6 @@ const copy = {
     eyebrow: "Lugar ng residente",
     greeting: "Kumusta",
     body: "Mananatiling pribado ang iyong verified identity. Pampublikong alias lamang ang lalabas sa mga gawain sa komunidad.",
-    newReport: "Mag-ulat ng concern",
     myReports: "Aking mga ulat",
     notifications: "Mga notification",
   },
@@ -27,11 +25,15 @@ const copy = {
 
 export function ResidentPanel({
   publicAlias,
+  residentUid,
+  reporting = false,
   roles = [],
   approved = true,
   showLanguageControl = true,
 }: {
   publicAlias: string;
+  residentUid?: string;
+  reporting?: boolean;
   roles?: string[];
   approved?: boolean;
   showLanguageControl?: boolean;
@@ -45,6 +47,7 @@ export function ResidentPanel({
         <h1>
           {message.greeting}, {publicAlias}.
         </h1>
+        {reporting && <ConsentPanel reporting />}
         <p>{message.body}</p>
         {!approved && (
           <p>
@@ -87,8 +90,8 @@ export function ResidentPanel({
             <Link href="/privacy">{navigationCopy[locale].privacy}</Link>
           </div>
         </details>
-        <SignOutButton />
-        <ConsentPanel />
+        <SignOutButton residentUid={residentUid} />
+        {!reporting && <ConsentPanel />}
       </div>
     </main>
   );

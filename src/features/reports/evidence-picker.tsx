@@ -23,6 +23,7 @@ type Props = {
   owner: string;
   draftKey: string;
   locale: "en" | "fil";
+  saveOnDevice?: boolean;
   required?: boolean;
   onAssets: (assets: EvidenceAsset[]) => void;
   onBlocked: (blocked: boolean) => void;
@@ -85,6 +86,7 @@ export function EvidencePicker({
   owner,
   draftKey,
   locale,
+  saveOnDevice = true,
   required = false,
   onAssets,
   onBlocked,
@@ -97,6 +99,20 @@ export function EvidencePicker({
   const [attempt, setAttempt] = useState(0);
   const [preparing, setPreparing] = useState(false);
   const mounted = useRef(true);
+  const saving = useRef(saveOnDevice);
+  useEffect(() => {
+    const optedIn = saveOnDevice && !saving.current;
+    saving.current = saveOnDevice;
+    if (!optedIn) return;
+    for (const photo of photos) {
+      if (photo.file && photo.localKey) {
+        void saveLocalPhoto({ key: photo.localKey, owner, draftKey, slotId: photo.slotId,
+          file: photo.file, createdAt: Date.now() }).catch(() => setMessage(fil
+            ? "Hindi na-save ang larawan sa device. Panatilihing bukas ang tab."
+            : "Photo could not be saved on this device. Keep this tab open."));
+      }
+    }
+  }, [saveOnDevice, photos, owner, draftKey, fil]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -127,7 +143,7 @@ export function EvidencePicker({
         };
         let local: LocalPhotoDraft[] = [];
         try {
-          local = await readLocalPhotos(owner, draftKey);
+          if (saving.current) local = await readLocalPhotos(owner, draftKey);
         } catch {
           /* Server-completed photos still recover without IndexedDB. */
         }
@@ -265,7 +281,7 @@ export function EvidencePicker({
           progress: 0,
         };
         try {
-          await saveLocalPhoto({
+          if (saving.current) await saveLocalPhoto({
             key: localKey,
             owner,
             draftKey,

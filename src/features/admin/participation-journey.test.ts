@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, vi } from "vitest";
-const fixture = vi.hoisted(() => ({ records: new Map<string, Record<string, unknown>>(), files: new Set<string>(), uid: "resident", verified: true, signedIn: true, revokeOnReceiptRead: false, removeConsentOnSave: false, changeCoverageOnUserRead: false }));
+const fixture = vi.hoisted(() => ({ records: new Map<string, Record<string, unknown>>(), files: new Set<string>(), uid: "resident", verified: true, signedIn: true, sessionError: "", revokeOnReceiptRead: false, removeConsentOnSave: false, changeCoverageOnUserRead: false }));
 vi.mock("firebase-admin/storage", () => ({ getStorage: () => ({ bucket: () => ({ file: (path: string) => ({
   exists: async () => [fixture.files.has(path)], download: async () => [Buffer.from([1])],
   save: async () => { fixture.files.add(path); if (fixture.removeConsentOnSave) fixture.records.delete("pilotConsents/resident"); },
@@ -30,7 +30,10 @@ vi.mock("@/lib/firebase/admin", async () => {
     return value;
   }) as typeof db.collection;
   return { getFirebaseAdmin: () => ({ db, auth: {
-    verifySessionCookie: async () => ({ uid: fixture.uid, email: "synthetic@example.test", email_verified: fixture.verified }),
+    verifySessionCookie: async () => {
+      if (fixture.sessionError) throw Object.assign(new Error(), { code: fixture.sessionError });
+      return { uid: fixture.uid, email: "synthetic@example.test", email_verified: fixture.verified };
+    },
     getUser: async (uid: string) => {
       if (uid === "backup" && fixture.changeCoverageOnUserRead) {
         fixture.records.set("pilotOperations/current", { ...fixture.records.get("pilotOperations/current"), revision: 1, backupUid: "" });
@@ -189,4 +192,19 @@ it("completes the consented resident-to-operator-to-resident lifecycle without t
   fixture.uid = "resident";
   expect((await change("respond-to-resolution", { reference, expectedRevision: 4, response: "confirm", reason: "Synthetic confirmation." })).status).toBe(200);
   expect((await (await mine(new Request("https://ayos.test/api/reports"))).json()).reports[0].status).toBe("Resident confirmed");
+});
+
+it.each([
+  ["auth/session-cookie-expired", 401],
+  ["auth/session-cookie-revoked", 401],
+  ["auth/internal-error", 503],
+])("returns the appropriate participation and report history response for %s", async (code, status) => {
+  fixture.signedIn = true;
+  fixture.sessionError = String(code);
+  try {
+    expect((await consentStatus()).status).toBe(status);
+    expect((await mine(new Request("https://ayos.test/api/reports"))).status).toBe(status);
+  } finally {
+    fixture.sessionError = "";
+  }
 });

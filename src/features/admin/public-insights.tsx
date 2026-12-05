@@ -40,7 +40,7 @@ export function PublicInsights() {
           <div><dt>{fil ? "Aprubadong mga ulat" : "Approved reports"}</dt><dd>{insights.totals.all}</dd></div>
           <div><dt>{fil ? "Median ng unang tugon" : "Median first response"}</dt><dd>{hours(insights.medianFirstResponseHours)}</dd></div>
           <div><dt>{fil ? "Median ng unang resolusyon" : "Median first resolution"}</dt><dd>{hours(insights.medianResolutionHours)}</dd></div>
-          <div><dt>{fil ? "Kinumpirma ng residente" : "Resident confirmed"}</dt><dd>{insights.residentConfirmed}</dd></div>
+          <div><dt>{reportStatusLabels[locale]["Resident confirmed"]}</dt><dd>{insights.residentConfirmed}</dd></div>
         </dl>
         <div className="insights-definitions"><p>{fil ? "Saklaw: lahat ng kasalukuyang aprubadong pampublikong ulat, hindi lamang ang pahina o filter sa homepage. Hindi kasama ang pribado, tinanggihan, at duplikadong ulat." : "Scope: all currently approved public reports, not just the homepage page or filters. Private, rejected, and duplicate reports are excluded."}</p>
           <p>{fil ? "Ang mga median ay mula sa oras ng pagsusumite hanggang sa unang pampublikong pagsusuri o unang resolusyong iniulat ng operator. Kasama lamang ang mga ulat na may wastong kaukulang oras. Ang unang resolusyon ay hindi nangangahulugang kinumpirma ng residente; maaaring muling buksan ang ulat." : "Medians measure elapsed time from submission to the first public review or first operator-claimed resolution, using only reports with valid corresponding timestamps. First resolution is not resident confirmation; a report may be reopened."}</p>

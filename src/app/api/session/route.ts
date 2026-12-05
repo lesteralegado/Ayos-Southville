@@ -1,3 +1,4 @@
+import { invalidSessionCredential } from "@/features/auth/session-failure";
 import { isSameOrigin } from "@/features/pilot/request-origin";
 import { NextResponse } from "next/server";
 import { readBoundedJson, protectionResponse } from "@/features/pilot/security-module";
@@ -47,7 +48,10 @@ export async function POST(request: Request) {
     if (error instanceof SyntaxError) {
       return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
     }
-    return NextResponse.json({ error: "Invalid authentication token." }, { status: 401 });
+    if (invalidSessionCredential(error)) {
+      return NextResponse.json({ error: "Invalid authentication token." }, { status: 401 });
+    }
+    return NextResponse.json({ code: "UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 

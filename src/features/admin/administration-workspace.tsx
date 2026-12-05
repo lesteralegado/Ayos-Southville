@@ -9,7 +9,7 @@ import type {
   PilotInvitation,
   PilotUser,
 } from "./administration-module";
-import { allowedRoles as roles } from "./administration-module";
+import { PersonAccess } from "./person-access";
 import type { AuditEvent } from "@/features/reports/moderation-module";
 import { OperatingControls } from "./operating-controls";
 import { defaultPilotOperations, type PilotOperations } from "./pilot-operations";
@@ -37,6 +37,7 @@ export function AdministrationWorkspace({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [advanced, setAdvanced] = useState(false);
+  const [editingUid, setEditingUid] = useState<string | null>(null);
   const administrators = snapshot.users.filter(
     (user) => user.roles.includes("Administrator") && user.emailVerified,
   ).length;
@@ -66,6 +67,7 @@ export function AdministrationWorkspace({
                 : "Hindi makumpleto ang pagbabago. Subukang muli.";
         throw new Error(detail);
       }
+      if (action === "set-access" || action === "set-roles") setEditingUid(null);
       const updated = await fetch("/api/administration", { cache: "no-store" });
       if (!updated.ok)
         throw new Error(
@@ -168,96 +170,9 @@ export function AdministrationWorkspace({
             </p>
           ) : (
             snapshot.users.map((user) => (
-              <article className="admin-person" key={user.uid}>
-                <h3>{user.publicAlias || user.email || user.uid}</h3>
-                <p className="admin-private-detail">
-                  {user.email || user.uid} ·{" "}
-                  {user.emailVerified
-                    ? t("verifiedEmail")
-                    : t("emailNotVerified")}{" "}
-                  ·{" "}
-                  {user.access === "revoked"
-                    ? t("accessRevoked")
-                    : user.access === "approved"
-                      ? t("approved")
-                      : t("invitationOrOperatorAccess")}
-                </p>
-                <div className="admin-person-forms">
-                  <form
-                    onSubmit={(event) =>
-                      submit(event, "set-access", (data) => ({
-                        uid: user.uid,
-                        access: data.get("access"),
-                        reason: data.get("reason"),
-                      }))
-                    }
-                  >
-                    <fieldset disabled={pending}>
-                      <legend>{t("pilotAccess")}</legend>
-                      <label>
-                        {t("accessDecision")}
-                        <select
-                          name="access"
-                          defaultValue={user.access ?? "approved"}
-                        >
-                          <option value="approved">
-                            {t("approve")}
-                          </option>
-                          <option value="revoked">
-                            {t("revoke")}
-                          </option>
-                        </select>
-                      </label>
-                      <label>
-                        {t("accessReason")}
-                        <input name="reason" required maxLength={500} />
-                      </label>
-                      <button className="button button-dark" type="submit">
-                        {t("saveAccess")}
-                      </button>
-                    </fieldset>
-                  </form>
-                  <form
-                    onSubmit={(event) =>
-                      submit(event, "set-roles", (data) => ({
-                        uid: user.uid,
-                        roles: data.getAll("roles"),
-                        reason: data.get("reason"),
-                      }))
-                    }
-                  >
-                    <fieldset disabled={pending}>
-                      <legend>{t("capabilities")}</legend>
-                      <div className="admin-role-options">
-                        {roles.map((role) => (
-                          <label key={role}>
-                            <input
-                              type="checkbox"
-                              name="roles"
-                              value={role}
-                              defaultChecked={user.roles.includes(role)}
-                            />
-                            {role === "Resident"
-                              ? t("resident")
-                              : role === "Moderator"
-                                ? t("moderator")
-                                : role === "Coordinator"
-                                  ? t("coordinator")
-                                  : t("administrator")}
-                          </label>
-                        ))}
-                      </div>
-                      <label>
-                        {t("roleChangeReason")}
-                        <input name="reason" required maxLength={500} />
-                      </label>
-                      <button className="button button-dark" type="submit">
-                        {t("saveRoles")}
-                      </button>
-                    </fieldset>
-                  </form>
-                </div>
-              </article>
+              <PersonAccess key={user.uid} user={user} locale={locale} pending={pending}
+                editing={editingUid === user.uid} edit={() => setEditingUid(user.uid)}
+                close={() => setEditingUid(null)} save={mutate} />
             ))
           )}
         </section>

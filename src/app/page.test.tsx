@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import HomePage from "./page";
 import { vi } from "vitest";
@@ -32,6 +32,21 @@ describe("public pilot directory", () => {
 
     expect(screen.queryByText(/reporter@example\.com/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/block 11, lot 4/i)).not.toBeInTheDocument();
+  });
+
+  it("removes rejected URL filters inline while keeping the selected status", async () => {
+    window.history.replaceState(null, "", "/?date=bad&status=Assigned");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("date=bad")
+      ? Response.json({ code: "VALIDATION", invalidFilters: ["date"] }, { status: 422 })
+      : Response.json(payload)));
+    render(<HomePage />);
+
+    const alert = await screen.findByRole("alert");
+    await userEvent.click(within(alert).getByRole("button", { name: "Remove unsupported filters" }));
+    const list = await screen.findByRole("list", { name: "Approved report list" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(window.location.search).toBe("?status=Assigned");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveDisplayValue("Assigned");
   });
 
   it("never substitutes demo content for failure and can retry an empty live collection", async () => {

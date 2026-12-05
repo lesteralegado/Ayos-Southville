@@ -13,9 +13,9 @@ function failure(error: unknown) {
   return Response.json({ code: "UNAVAILABLE" }, { status: 503, headers });
 }
 export async function GET() {
-  const resident = await getVerifiedResident();
-  if (!resident) return Response.json({ code: "AUTH" }, { status: 401, headers });
   try {
+    const resident = await getVerifiedResident();
+    if (!resident) return Response.json({ code: "AUTH" }, { status: 401, headers });
     const [eligible, receipt] = await Promise.all([
       hasPilotEligibility(resident),
       getAdministrationModule().getConsent({ uid: resident.uid, emailVerified: true }),
@@ -26,9 +26,9 @@ export async function GET() {
 export async function POST(request: Request) {
   if (!isSameOrigin(request) || !request.headers.get("content-type")?.startsWith("application/json"))
     return Response.json({ code: "FORBIDDEN" }, { status: 403, headers });
-  const resident = await getVerifiedResident();
-  if (!resident) return Response.json({ code: "AUTH" }, { status: 401, headers });
   try {
+    const resident = await getVerifiedResident();
+    if (!resident) return Response.json({ code: "AUTH" }, { status: 401, headers });
     const input = await readBoundedJson(request);
     if (!input || typeof input !== "object" || Array.isArray(input)) return Response.json({ code: "VALIDATION" }, { status: 422, headers });
     const fields = input as Record<string, unknown>;

@@ -123,13 +123,18 @@ try {
     .filter({
       has: page.getByRole("heading", { name: "Court neighbor", exact: true }),
     });
+  await person.getByRole("button", { name: /Edit access/ }).click();
   await person.getByLabel("Access decision").selectOption("approved");
   await person.getByLabel("Access reason").fill("Approved participant");
-  await person.getByRole("button", { name: "Save access" }).click();
+  await person.getByRole("button", { name: "Review change" }).click();
+  await person.getByRole("button", { name: "Confirm change" }).click();
   await page.getByText("Changes saved.", { exact: true }).waitFor();
+  await person.getByRole("button", { name: /Edit access/ }).click();
+  await person.getByLabel("Change", { exact: true }).selectOption("set-roles");
   await person.getByLabel("Administrator", { exact: true }).check();
   await person.getByLabel("Role change reason").fill("Backup administrator");
-  await person.getByRole("button", { name: "Save roles" }).click();
+  await person.getByRole("button", { name: "Review change" }).click();
+  await person.getByRole("button", { name: "Confirm change" }).click();
   await page.getByRole("button", { name: "Advanced settings", exact: true }).click();
   await page
     .getByText("Two administrator accounts are verified;", { exact: false })

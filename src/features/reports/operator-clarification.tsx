@@ -1,4 +1,5 @@
 "use client";
+import { PublicationLocation } from "./publication-location";
 import { useState, type FormEvent } from "react";
 import type { ModerationReport, Operator } from "./moderation-module";
 import { canClarifyReport, pendingClarification, unpublishedCorrection } from "./report-clarification";
@@ -37,7 +38,9 @@ export function OperatorClarification({ report, actor, locale, pending, mutate }
     </fieldset></form></details>}
     {active && canPublish && <form onSubmit={event => void submit(event, "publish-clarification")}><fieldset disabled={pending}>
       <legend>{copy.publish}</legend><label>{copy.summary}<textarea name="publicSummary" defaultValue={draft.summary} required maxLength={1000} /></label><label>{copy.area}<input name="publicArea" defaultValue={draft.area} required maxLength={160} /></label>
-      {draft.latitude && draft.longitude && <p>{copy.pin}: {draft.latitude}, {draft.longitude}</p>}
+      {!draft.latitude && report.public.location
+        ? <p>{locale === "en" ? "Previously published pin" : "Dating inilathalang pin"}: {report.public.location.latitude}, {report.public.location.longitude}</p>
+        : <PublicationLocation {...draft} locale={locale} />}
       <label><input type="checkbox" name="privacyReviewed" required />{copy.privacy}</label><button className="button button-primary">{pending ? copy.saving : copy.publish}</button>
     </fieldset></form>}
     {report.clarifications?.some(item => item.decision) && <details className="advanced-disclosure"><summary>{copy.history}</summary><ol>{report.clarifications.filter(item => item.decision).map(item => <li key={item.id}><p>{item.question}</p>{item.response && <p>{item.response.explanation}</p>}<p>{item.decision?.outcome === "accepted" ? copy.accepted : copy.declined}: {item.decision?.reason}</p></li>)}</ol></details>}

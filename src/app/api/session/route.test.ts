@@ -80,6 +80,17 @@ describe("verified resident sessions", () => {
     expect(createSessionCookie).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["auth/id-token-expired", 401],
+    ["auth/id-token-revoked", 401],
+    ["auth/internal-error", 503],
+  ])("classifies provider response %s", async (code, expected) => {
+    verifyIdToken.mockRejectedValue({ code });
+    const response = await POST(sessionRequest());
+    expect(response.status).toBe(expected);
+    expect(response.headers.has("set-cookie")).toBe(false);
+  });
+
   it("returns a controlled error for malformed JSON", async () => {
     const response = await POST(new Request("https://ayos.test/api/session", {
       method: "POST",

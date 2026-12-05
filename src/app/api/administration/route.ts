@@ -10,13 +10,13 @@ import {
 } from "@/features/admin/administration-module";
 
 export async function GET() {
-  const actor = await getVerifiedOperator();
-  if (!actor)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
   try {
+    const actor = await getVerifiedOperator();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
     const administration = getAdministrationModule();
     const [users, configuration, invitations, audit, operations] = await Promise.all([
       administration.listUsers(actor),
@@ -39,13 +39,13 @@ export async function PATCH(request: Request) {
     !request.headers.get("content-type")?.startsWith("application/json")
   )
     return NextResponse.json({ error: "Invalid request." }, { status: 403 });
-  const actor = await getVerifiedOperator();
-  if (!actor)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
   try {
+    const actor = await getVerifiedOperator();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
     const body = await readBoundedJson(request) as { action?: string; input?: object };
     if (
       !body ||

@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     ]);
     return NextResponse.json({ ...result, categories }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return NextResponse.json({ code: error instanceof DiscoveryError ? error.code : "UNAVAILABLE" }, {
+    return NextResponse.json({ code: error instanceof DiscoveryError ? error.code : "UNAVAILABLE", invalidFilters: error instanceof DiscoveryError ? error.invalidFilters : undefined }, {
       status: error instanceof DiscoveryError ? error.status : 503, headers: { "Cache-Control": "no-store" },
     });
   }

@@ -18,13 +18,13 @@ function sameOrigin(request: Request) {
   return isSameOrigin(request);
 }
 export async function GET(request: Request) {
-  const actor = await getVerifiedOperator();
-  if (!actor)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
   try {
+    const actor = await getVerifiedOperator();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
     if (!(await hasPilotEligibility({ uid: actor.uid, email: actor.email, email_verified: true })))
       throw new ModerationForbiddenError();
     const params = new URL(request.url).searchParams;
@@ -43,13 +43,13 @@ export async function PATCH(request: Request) {
     !request.headers.get("content-type")?.startsWith("application/json")
   )
     return NextResponse.json({ error: "Invalid request." }, { status: 403 });
-  const actor = await getVerifiedOperator();
-  if (!actor)
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401 },
-    );
   try {
+    const actor = await getVerifiedOperator();
+    if (!actor)
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
     if (!(await hasPilotEligibility({ uid: actor.uid, email: actor.email, email_verified: true })))
       throw new ModerationForbiddenError();
     const body = (await readBoundedJson(request)) as Record<string, unknown>;

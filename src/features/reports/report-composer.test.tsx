@@ -108,6 +108,7 @@ describe("report composer", () => {
     const first = render(
       <ReportComposer emergencyGuidance={emergencyGuidance} />,
     );
+    await user.click(screen.getByLabelText("Save draft on this device"));
     await user.selectOptions(
       screen.getByLabelText(/category/i),
       "streetlights",

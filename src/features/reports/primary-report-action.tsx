@@ -1,4 +1,5 @@
 "use client";
+import { PublicationLocation } from "./publication-location";
 import { useState, type FormEvent } from "react";
 import type { EvidenceAsset } from "./report-module";
 import type { ModerationReport, Operator } from "./moderation-module";
@@ -20,7 +21,7 @@ export function PrimaryReportAction({ report, actor, locale, pending, mutate }: 
     event.preventDefault();
     const data = new FormData(event.currentTarget), text = (name: string) => String(data.get(name) ?? "");
     const base = { reference: report.reference, expectedRevision: report.revision ?? 0 };
-    if (publishing) await mutate("accept", { ...base, publicSummary: draft.summary, publicArea: draft.area, ...(draft.latitude && draft.longitude ? { publicLocation: { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } } : {}), approvedMedia: data.getAll("approved").map(id => ({ id, alt: text(`alt-${id}`) })), reason: "Privacy reviewed; public draft approved." });
+    if (publishing) await mutate("accept", { ...base, publicSummary: draft.summary, publicArea: draft.area, ...(data.get("locationChoice") === "pin" && draft.latitude && draft.longitude ? { publicLocation: { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } } : {}), approvedMedia: data.getAll("approved").map(id => ({ id, alt: text(`alt-${id}`) })), reason: "Privacy reviewed; public draft approved." });
     else await mutate("transition", { ...base, to: resolving ? "Resolved" : "In progress", update: { en: text("en"), fil: text("fil") }, ...(resolving ? { resolutionEvidence: assets } : {}) });
   }
   return <form onSubmit={event => void submit(event)} className="primary-report-action">
@@ -29,8 +30,9 @@ export function PrimaryReportAction({ report, actor, locale, pending, mutate }: 
       {publishing ? <>
         <div className="publication-comparison">
           <section><h3>{copy.original}</h3><p>{report.description}</p><p>{report.nearbyLandmark}</p></section>
-          <section><h3>{copy.draft}</h3><p className="public-draft-summary">{draft.summary}</p><p>{draft.area}</p>{draft.latitude && draft.longitude && <p>{draft.latitude}, {draft.longitude}</p>}</section>
+          <section><h3>{copy.draft}</h3><p className="public-draft-summary">{draft.summary}</p><p>{draft.area}</p></section>
         </div>
+        <PublicationLocation {...draft} locale={locale} />
         <p className="publication-warning">{copy.privacy}</p>
         <details className="advanced-disclosure"><summary>{copy.edit}</summary>
           <label htmlFor="public-draft-summary">{copy.summary}</label><textarea id="public-draft-summary" name="summary" value={draft.summary} required maxLength={1000} onChange={event => setDraft(current => ({ ...current, summary: event.target.value }))} />

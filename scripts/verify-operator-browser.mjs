@@ -134,6 +134,7 @@ try {
   await page.evaluate(() => document.documentElement.style.fontSize = "");
   await page.locator(".admin-shell > details.advanced-disclosure > summary").click();
   await page.getByLabel("Report status", { exact: true }).selectOption("active");
+  await page.getByRole("radio", { name: "Publish landmark only" }).check();
   await page.getByRole("button", { name: "Approve and publish" }).click();
   await page.getByRole("button", { name: "Start work" }).waitFor();
   await page.getByLabel("English update").fill("Repair work has started.");
@@ -168,6 +169,7 @@ try {
   await page.getByText("Edit public details", { exact: true }).click();
   await page.getByLabel("Public summary", { exact: true }).fill("Another approved light concern.");
   await page.getByLabel("Public area", { exact: true }).fill("Court");
+  await page.getByRole("radio", { name: "Publish landmark only" }).check();
   await page.getByRole("button", { name: "Approve and publish" }).click();
   await page.getByRole("button", { name: "Start work" }).waitFor();
   await page.getByRole("button", { name: /AS-300004/ }).click();

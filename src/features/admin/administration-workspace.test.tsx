@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { within, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { AdministrationWorkspace } from "./administration-workspace";
@@ -91,4 +91,33 @@ it("invites a neighbor and shows server-confirmed state in the workspace", async
     "Unsaved category wording",
   );
   vi.unstubAllGlobals();
+});
+
+it("reviews the selected person's change and sends only a confirmed decision", async () => {
+  const initial = {
+    users: ["River", "Court"].map(name => ({ uid: name, publicAlias: name, email: name + "@example.test", roles: ["Resident" as const], access: "approved" as const })),
+    configuration: defaultPilotConfiguration, invitations: [], audit: [],
+  };
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ok: true })).mockResolvedValueOnce(Response.json(initial));
+  vi.stubGlobal("fetch", fetcher);
+  render(<AdministrationWorkspace initial={initial} />);
+  expect(screen.queryByLabelText("Access decision")).toBeNull();
+  async function review() {
+    fireEvent.click(screen.getByRole("button", { name: /Edit access.*Court/ }));
+    fireEvent.change(screen.getByLabelText("Access decision"), { target: { value: "revoked" } });
+    fireEvent.change(screen.getByLabelText("Access reason"), { target: { value: "Participant requested removal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
+    const summary = within(screen.getByRole("group", { name: /Review change.*Court/ }));
+    expect(summary.getByText("Approved")).toBeVisible();
+    expect(summary.getByText("Access revoked")).toBeVisible();
+    expect(summary.getByText("Participant requested removal")).toBeVisible();
+  }
+  await review();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(fetcher).not.toHaveBeenCalled();
+  await review();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
+  await screen.findByText("Changes saved.");
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ action: "set-access", input: { uid: "Court", access: "revoked", reason: "Participant requested removal" } });
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });

@@ -1,9 +1,10 @@
-import { publicProjection, publicStatuses, type DiscoveryMode } from "./public-projection";
+import { invalidDiscoveryFilters } from "./discovery-filters";
+import { publicProjection, type DiscoveryMode } from "./public-projection";
 
 export const discoveryLimit = 500;
 export const discoveryPageSize = 20;
 export class DiscoveryError extends Error {
-  constructor(readonly code: "VALIDATION" | "CAPACITY" | "UNAVAILABLE", readonly status: number) { super(code); }
+  constructor(readonly code: "VALIDATION" | "CAPACITY" | "UNAVAILABLE", readonly status: number, readonly invalidFilters?: string[]) { super(code); }
 }
 export function createDiscoveryModule({ read, mode = "live", now = () => new Date() }: { read: () => Promise<unknown[]>; mode?: DiscoveryMode; now?: () => Date }) {
   async function all() {
@@ -15,12 +16,8 @@ export function createDiscoveryModule({ read, mode = "live", now = () => new Dat
     const category = params.get("category") ?? "all", status = params.get("status") ?? "all";
     const days = params.get("date") ?? "all", distance = params.get("distance") ?? "all";
     const requestedPage = params.get("page") ?? "1";
-    if (!/^(all|[a-z0-9-]{1,80})$/.test(category) ||
-        (status !== "all" && !publicStatuses.includes(status as typeof publicStatuses[number])) ||
-        !["all", "7", "30"].includes(days) || !["all", "1", "3"].includes(distance) ||
-        !/^[1-9][0-9]{0,2}$/.test(requestedPage) ||
-        (params.has("view") && !["list", "map"].includes(params.get("view")!)))
-      throw new DiscoveryError("VALIDATION", 422);
+    const invalidFilters = invalidDiscoveryFilters(params);
+    if (invalidFilters.length) throw new DiscoveryError("VALIDATION", 422, invalidFilters);
     const timestamp = now().getTime();
     const filtered = (await all()).filter((report) =>
       (category === "all" || report.category === category) &&

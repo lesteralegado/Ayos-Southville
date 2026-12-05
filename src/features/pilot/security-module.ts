@@ -6,8 +6,8 @@ export class ProtectionError extends Error {
     super(code === "RATE_LIMIT" ? "Too many requests. Wait before retrying." : code === "TOO_LARGE" ? "The request is too large." : "The operation is unavailable. Reload and retry.");
   }
 }
-export type SensitiveOperation = "report" | "evidence" | "engagement" | "operator" | "session" | "privacy" | "consent";
-const limits: Record<SensitiveOperation, number> = { report: 10, evidence: 50, engagement: 120, operator: 120, session: 20, privacy: 10, consent: 20 };
+export type SensitiveOperation = "suggestions" | "report" | "evidence" | "engagement" | "operator" | "session" | "privacy" | "consent";
+const limits: Record<SensitiveOperation, number> = { suggestions: 30, report: 10, evidence: 50, engagement: 120, operator: 120, session: 20, privacy: 10, consent: 20 };
 export function createMutationProtection({ consume, now = () => new Date() }: {
   consume(key: string, limit: number, expiresAt: string): Promise<boolean>;
   now?: () => Date;

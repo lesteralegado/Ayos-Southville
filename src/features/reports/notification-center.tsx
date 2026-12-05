@@ -8,7 +8,7 @@ import { ReportUpdate } from "./report-update";
 import { residentFlowCopy } from "./resident-flow-copy";
 const defaults: NotificationPreferences = { emailEnabled: false, statusUpdates: true, followUpdates: true };
 
-export function NotificationCenter({ embedded = false }: { embedded?: boolean }) {
+export function NotificationCenter({ embedded = false, onUnreadChange }: { onUnreadChange?: (count: number) => void; embedded?: boolean }) {
   const Wrapper = embedded ? "section" : "main";
   const { locale, chooseLocale } = useLocale(); const fil = locale === "fil";
   const t = (en: string, translated: string) => fil ? translated : en;
@@ -19,6 +19,7 @@ export function NotificationCenter({ embedded = false }: { embedded?: boolean })
   const [saved, setSaved] = useState<"read" | "preferences" | "">("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  useEffect(() => { if (loaded) onUnreadChange?.(unreadCount); }, [loaded, unreadCount, onUnreadChange]);
   const locked = useRef(false);
   const withdrawnReferences = useRef(new Set<string>());
   useEffect(() => {

@@ -27,7 +27,7 @@ const plan = { project: localEmulatorProject, app: env.APP_SITE_URL, auth: local
 
 async function main() {
   if (process.env.VERCEL || process.env.NODE_ENV === "production") throw new Error("Local emulators cannot run in a hosted or production environment.");
-  if (process.argv.length > 3 || !["check", "emulators", "app", "seed"].includes(command)) throw new Error("Use check, emulators, app or seed with no target overrides.");
+  if (process.argv.length > 3 || !["check", "emulators", "app", "seed", "smoke"].includes(command)) throw new Error("Use check, emulators, app, seed or smoke with no target overrides.");
   if (command === "check") { console.log(JSON.stringify(plan)); return; }
   if (!plan.java21Available) throw new Error("Install Java 21 or newer, reopen your terminal, then run npm run local:check.");
   if (!plan.firebaseCLIAvailable) throw new Error("Run npm install to install the pinned local Firebase CLI.");
@@ -37,7 +37,7 @@ async function main() {
     if (!response.ok || !["auth", "firestore", "storage"].every(name => services[name]?.host === "127.0.0.1" && `${services[name].host}:${services[name].port}` === localEmulatorHosts[name])) throw new Error("Start all local emulators first with npm run local:emulators.");
   }
   console.log("SYNTHETIC LOCAL TESTING ONLY — no cloud project, real accounts, email delivery or release approval.");
-  const args = command === "emulators" ? [cli, "emulators:start", "--config", "firebase.local.json", "--project", localEmulatorProject, "--only", "auth,firestore,storage", "--non-interactive"] : command === "seed" ? [path.join(root, "scripts/seed-local-emulators.mjs")] : [path.join(root, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", "3001"];
+  const args = command === "smoke" ? [cli, "emulators:exec", "--config", "firebase.local.json", "--project", localEmulatorProject, "--only", "auth,firestore,storage", "--non-interactive", "node scripts/run-connected-smoke.mjs"] : command === "emulators" ? [cli, "emulators:start", "--config", "firebase.local.json", "--project", localEmulatorProject, "--only", "auth,firestore,storage", "--non-interactive"] : command === "seed" ? [path.join(root, "scripts/seed-local-emulators.mjs")] : [path.join(root, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", "3001"];
   const child = spawn(process.execPath, args, { cwd: root, env, stdio: "inherit", windowsHide: true });
   child.on("error", () => { console.error("Local process could not start."); process.exitCode = 1; });
   child.on("exit", code => { process.exitCode = code ?? 1; });

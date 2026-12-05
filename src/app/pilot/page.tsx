@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createPilotRelease, demoPilotFixture } from "@/features/pilot/pilot-release";
 
-export const metadata = { title: "Pilot release | Ayos Southville", description: "Demonstration scope, measurement, and limitations for the Ayos Southville resident-led pilot." };
+export const metadata = { description: "Demonstration scope, measurement, and limitations for the Ayos Southville resident-led pilot." };
 
 export default function PilotPage() {
   const release = createPilotRelease(demoPilotFixture);
